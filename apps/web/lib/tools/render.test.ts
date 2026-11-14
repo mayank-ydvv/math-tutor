@@ -6,7 +6,7 @@ import { speak } from "@/lib/audio/tts";
 import { conversation } from "@/lib/conversation";
 import { mergeLines, pageLines } from "@/lib/lines";
 import { tutorMarks } from "@/lib/tutorStore";
-import { clearHighlights, renderToolCall } from "./render";
+import { applyCheckResult, clearHighlights, renderToolCall } from "./render";
 
 describe("renderToolCall", () => {
   beforeEach(() => {
@@ -42,5 +42,60 @@ describe("renderToolCall", () => {
     tutorMarks.set((m) => new Map(m).set("r", { id: "r", kind: "region", pageId: "p1", bbox: [0, 0, 1, 1] }));
     clearHighlights();
     expect([...tutorMarks.get().keys()]).toEqual(["r"]);
+  });
+});
+
+describe("applyCheckResult", () => {
+  beforeEach(() => {
+    pageLines.set(new Map());
+    tutorMarks.set(new Map());
+  });
+
+  it("circles mistakes at their OCR line", () => {
+    const n = applyCheckResult("p1", {
+      lines: [
+        { id: "L1", latex: "2x+3=7", bbox: [100, 200, 500, 240] },
+        { id: "L2", latex: "2x=10", bbox: [100, 260, 400, 300] },
+      ],
+      mistakes: [{ lineId: "L2", note: "sign flipped when moving the 3" }],
+      removed: [],
+      cleared: [],
+    });
+    expect(n).toBe(1);
+    expect(tutorMarks.get().get("mk-p1-L2")).toMatchObject({
+      kind: "mistake",
+      bbox: [100, 260, 400, 300],
+      note: "sign flipped when moving the 3",
+    });
+  });
+
+  it("removes erased lines with their marks and un-flags fixed lines", () => {
+    applyCheckResult("p1", {
+      lines: [
+        { id: "L2", latex: "2x=10", bbox: [100, 260, 400, 300] },
+        { id: "L3", latex: "x=9", bbox: [100, 320, 300, 360] },
+      ],
+      mistakes: [
+        { lineId: "L2", note: "a" },
+        { lineId: "L3", note: "b" },
+      ],
+      removed: [],
+      cleared: [],
+    });
+    applyCheckResult("p1", {
+      lines: [{ id: "L4", latex: "2x=4", bbox: [100, 260, 400, 300] }],
+      mistakes: [],
+      removed: ["L2"],
+      cleared: ["L3"],
+    });
+    expect([...tutorMarks.get().keys()]).toEqual([]);
+    expect(pageLines.get().get("p1")?.has("L2")).toBe(false);
+    expect(pageLines.get().get("p1")?.has("L4")).toBe(true);
+  });
+
+  it("ignores a mistake on an unknown line", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(renderToolCall({ tool: "mark_mistake", lineId: "L9", note: "x" }, { pageId: "p1" })).toBe(false);
+    warn.mockRestore();
   });
 });

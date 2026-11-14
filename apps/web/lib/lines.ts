@@ -21,6 +21,18 @@ export function mergeLines(pageId: string, lines: ReadonlyArray<{ id: string } &
   });
 }
 
+/** Forget erased / rewritten lines. O(k). */
+export function removeLines(pageId: string, ids: readonly string[]): void {
+  if (ids.length === 0) return;
+  pageLines.set((prev) => {
+    const page = prev.get(pageId);
+    if (!page) return prev;
+    const next = new Map(page);
+    for (const id of ids) next.delete(id);
+    return new Map(prev).set(pageId, next);
+  });
+}
+
 export function lineBBox(pageId: string, lineId: string): BBox | null {
   return pageLines.get().get(pageId)?.get(lineId)?.bbox ?? null;
 }

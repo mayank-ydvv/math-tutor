@@ -1,8 +1,8 @@
 import { speak } from "@/lib/audio/tts";
 import { addEntry } from "@/lib/conversation";
-import { lineBBox } from "@/lib/lines";
-import { putMark, tutorMarks } from "@/lib/tutorStore";
-import type { ToolCall } from "./schema";
+import { lineBBox, mergeLines, removeLines } from "@/lib/lines";
+import { mistakeMarkId, putMark, removeMarksWhere, tutorMarks } from "@/lib/tutorStore";
+import type { CheckResponse, ToolCall } from "./schema";
 
 export interface RenderContext {
   pageId: string;
@@ -36,9 +36,37 @@ export function renderToolCall(call: ToolCall, ctx: RenderContext): boolean {
       putMark({ id: `hl-${ctx.pageId}-${call.lineId}`, kind: "highlight", pageId: ctx.pageId, bbox });
       return true;
     }
+    case "mark_mistake":
+      return markMistake(ctx.pageId, call.lineId, call.note);
     default:
-      // mark_mistake (Phase 3), write_handwriting and draw_graph (Phase 4).
+      // write_handwriting and draw_graph (Phase 4).
       console.info("tool not rendered yet", call.tool);
       return false;
   }
+}
+
+function markMistake(pageId: string, lineId: string, note: string): boolean {
+  const bbox = lineBBox(pageId, lineId);
+  if (!bbox) {
+    console.warn("dropped mistake for unknown line", lineId);
+    return false;
+  }
+  putMark({ id: mistakeMarkId(pageId, lineId), kind: "mistake", pageId, bbox, lineId, note });
+  return true;
+}
+
+/**
+ * Apply a /check result: new line ids, erased lines (and their marks) gone, fixed lines
+ * un-flagged, new mistakes circled. O(k) in the lines of the checked region.
+ */
+export function applyCheckResult(pageId: string, res: CheckResponse): number {
+  mergeLines(pageId, res.lines);
+  const gone = new Set([...res.removed, ...res.cleared]);
+  if (gone.size > 0) {
+    removeMarksWhere((m) => m.pageId === pageId && "lineId" in m && gone.has(m.lineId));
+  }
+  removeLines(pageId, res.removed);
+  let flagged = 0;
+  for (const m of res.mistakes) if (markMistake(pageId, m.lineId, m.note)) flagged++;
+  return flagged;
 }

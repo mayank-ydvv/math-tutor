@@ -7,6 +7,7 @@ import { createStore } from "./store";
  */
 export type TutorMark =
   | { id: string; kind: "highlight"; pageId: string; bbox: BBox }
+  | { id: string; kind: "mistake"; pageId: string; bbox: BBox; lineId: string; note: string }
   /** Outline of a region that was just exported or checked (debug + region tool feedback). */
   | { id: string; kind: "region"; pageId: string; bbox: BBox };
 
@@ -31,4 +32,16 @@ export function removeMark(id: string): void {
 export function flashMark(mark: TutorMark, ms = 2500): void {
   putMark(mark);
   setTimeout(() => removeMark(mark.id), ms);
+}
+
+/** Remove every mark matching `pred`. O(A); only called when lines change. */
+export function removeMarksWhere(pred: (m: TutorMark) => boolean): void {
+  tutorMarks.set((prev) => {
+    const next = new Map([...prev].filter(([, m]) => !pred(m)));
+    return next.size === prev.size ? prev : next;
+  });
+}
+
+export function mistakeMarkId(pageId: string, lineId: string): string {
+  return `mk-${pageId}-${lineId}`;
 }
