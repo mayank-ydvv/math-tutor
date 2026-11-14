@@ -100,3 +100,26 @@ Choices the spec left open, and the reason for each. Newest at the bottom of eac
   - Blocked roasts are dropped and the plain note stays. In `/ask`, any `speak` or `mark_mistake` text that matches the blocklist is replaced with a neutral line, whatever the roast level.
 - **A roast is spoken unprompted** when it comes with a pen-idle mistake. This is the one exception to "speak only when addressed", and it applies only because roast mode is opt-in.
 - **Settings** (roast level, exam-practice mode, chime) live in `localStorage` for now, are sent with `/ask` (`roastLevel`, `examMode`) and `/check` (`roastLevel`), and move to the `sessions` row in Phase 6. Exam mode removes `write_handwriting` from the agent's tools and adds a "hints only" rule to its prompt.
+
+## Phase 5 — Always-on listening
+
+- **The gate runs rules first, then the model** (`app/agent/gate.py`).
+  - Rules (regex, O(n)): `stop` / `be quiet` / `never mind` → a stop command; `hey tutor` → ask; filler (`um`, `okay`, single words) → no.
+  - Everything else goes to the gate model with the last 3 sentences from the same WebSocket connection.
+  - Only an explicit JSON `true` counts. Garbled output, errors or missing keys mean "don't answer".
+- **The gate prompt** contains the spec's four examples plus four more (reading the problem aloud, small talk).
+- **Acceptance test (spec §13):** `tests/fixtures/gate_utterances.json` holds 10 background sentences and 10 questions, with context.
+  - Offline CI uses a perfect "oracle" model. That proves the rules never override the model wrongly and that failures stay silent; it can't measure model quality.
+  - The real bar (0 false triggers, ≥ 9/10 questions) is `uv run pytest -m live` with `GEMINI_API_KEY` set. Live tests are deselected by default.
+- **WS `/audio` additions (both additive):** `speech_end` may carry `requireWakeWord`, and the server may send `{"type":"command","name":"stop"}` before the gate result. Push-to-talk skips the model, but "stop" still works there.
+- **VAD:** `@ricky0123/vad-web` with Silero v5, single-threaded wasm because the app has no cross-origin isolation.
+  - Assets (worklet, model, onnxruntime wasm, about 17 MB) are copied into `public/vad/` before dev and build, and not committed. The service worker caches them after first use.
+  - protobufjs's install script is denied; it isn't needed.
+- **VAD tuning:** positive 0.6 / negative 0.45, min speech 400 ms, 300 ms pre-speech pad, and 450 ms of silence to end an utterance. The spec budgets ~300 ms for VAD end-of-speech; 450 ms is a deliberate trade so a student pausing mid-sentence isn't cut off. Phase 7 measures it.
+- **Utterances are sent whole when the VAD ends them** (in 100 ms frames, then `speech_end`), not streamed during speech. Groq transcribes whole files anyway, and this keeps the VAD's pre-speech pad. Audio still only leaves the device for detected speech.
+- **The client pairs server replies with utterances in a FIFO queue** (the server answers in order per connection; an STT failure answers with `error` instead of final + gate).
+- **Only sentences that pass the gate enter the transcript.** Background talk is never shown or kept.
+- **Echo guard:** browser `speechSynthesis` isn't echo-cancelled, so with speakers the mic hears the tutor. Speech heard *while the tutor is talking* can trigger "stop" but never a new answer. A **"using headphones"** setting turns on true barge-in instead (talking over the tutor stops it). Push-to-talk always barges in.
+- **Wake-word-only mode** (setting): in noisy rooms, only sentences with "hey tutor" are answered.
+- **Background tabs:** listening pauses when the tab is hidden. On visible, desktop and Android resume automatically. iOS (including iPadOS reporting as a Mac) shows "Paused · tap to resume", because resuming audio needs a tap there. A screen wake lock is held while listening and re-acquired on return.
+- **Verified in the browser pane** with a synthetic speech clip played into a stubbed `getUserMedia` (the pane blocks real mics): VAD heard it 63 ms after it began, ended the utterance when it stopped, and the 5.15 s clip went through WS `/audio`, STT and the gate.

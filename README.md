@@ -27,6 +27,8 @@ pnpm lint && pnpm typecheck && pnpm test
 
 This runs ESLint, `tsc` and Vitest for the web app, and ruff, `mypy --strict` and pytest for the API. Tests never call real providers.
 
+With a Gemini key in `.env`, `cd services/api && uv run pytest -m live` checks the intent gate against 20 recorded-style sentences (spec: 0 false triggers, at least 9/10 questions).
+
 ## Using the notebook
 
 Click **Start session** on the home page. On the canvas:
@@ -39,7 +41,7 @@ Click **Start session** on the home page. On the canvas:
 
 Write your working. When you pause for 2 seconds, the changed area is read and each new step is checked with SymPy. A wrong step gets a red circle and a short note.
 
-Hold the blue mic button (bottom right) and ask a question. Release to send. The tutor speaks a hint and highlights the line it means.
+Tap **Start listening** (bottom right) and just talk: the tutor answers only when you're asking it something. Say "stop" to silence it, or start with "hey tutor" to be sure. Or hold the blue mic button and ask a question. Release to send. The tutor speaks a hint and highlights the line it means.
 
 Say "finish this for me" and the tutor writes the next line under your last one, in your pen colour. Say "graph it" and a plot appears beside the line. In **Settings** you can turn on roast mode (0–3), exam-practice mode (hints only) and a mistake chime.
 
@@ -61,6 +63,6 @@ Add `?debug=1` to a session URL to log per-stage latency in the console and to o
 | 2 | Push-to-talk loop | built; live test needs API keys |
 | 3 | OCR, line ids, mistake flagging | built; live test needs API keys |
 | 4 | Handwriting, graphs, roast mode | built; live test needs API keys |
-| 5 | Always-on listening | |
+| 5 | Always-on listening | built; gate accuracy test needs a Gemini key |
 | 6 | Cross-device sync | |
 | 7 | Hardening | |
