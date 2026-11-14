@@ -3,8 +3,19 @@ import { worldRectToBBox, type BBox } from "@/lib/coords";
 import { pageAt } from "@/lib/pages";
 import { notebookPages } from "./notebook";
 
+type InkShape = Extract<TLRecord, { typeName: "shape" }>;
+
 function isDraw(r: TLRecord): r is TLDrawShape {
   return r.typeName === "shape" && r.type === "draw";
+}
+
+/** Student ink: pen strokes, and typed math lines (which count as written, finished lines). */
+function isInk(r: TLRecord): r is InkShape {
+  return isDraw(r) || (r.typeName === "shape" && r.type === "image" && r.meta.typedMath === true);
+}
+
+function isComplete(r: InkShape): boolean {
+  return r.type !== "draw" || (r as TLDrawShape).props.isComplete;
 }
 
 /**
@@ -19,13 +30,13 @@ export function watchInk(
   onActivity: () => void,
 ): () => void {
   const known = new Map<TLShapeId, { pageId: string; bbox: BBox }>();
-  const locate = (shape: TLDrawShape) => {
+  const locate = (shape: InkShape) => {
     const b = editor.getShapePageBounds(shape.id);
     if (!b) return null;
     const page = pageAt(notebookPages.get(), b.center.x, b.center.y);
     return page ? { pageId: page.id, bbox: worldRectToBBox(b, page.rect) } : null;
   };
-  const report = (shape: TLDrawShape) => {
+  const report = (shape: InkShape) => {
     const hit = locate(shape);
     if (!hit) return;
     known.set(shape.id, hit);
@@ -33,7 +44,7 @@ export function watchInk(
   };
   // Strokes restored from storage: remember where they are, so erasing them counts. O(S) once.
   for (const shape of editor.getCurrentPageShapes()) {
-    if (isDraw(shape)) {
+    if (isInk(shape)) {
       const hit = locate(shape);
       if (hit) known.set(shape.id, hit);
     }
@@ -43,9 +54,9 @@ export function watchInk(
     ({ changes }) => {
       let active = false;
       for (const rec of Object.values(changes.added)) {
-        if (!isDraw(rec)) continue;
+        if (!isInk(rec)) continue;
         active = true;
-        if (rec.props.isComplete) report(rec);
+        if (isComplete(rec)) report(rec);
       }
       for (const [from, to] of Object.values(changes.updated)) {
         if (!isDraw(to)) continue;
@@ -53,7 +64,7 @@ export function watchInk(
         if (to.props.isComplete && !(from as TLDrawShape).props.isComplete) report(to);
       }
       for (const rec of Object.values(changes.removed)) {
-        if (!isDraw(rec)) continue;
+        if (!isInk(rec)) continue;
         const was = known.get(rec.id);
         known.delete(rec.id);
         if (was) {

@@ -252,3 +252,11 @@ h2 { font-size: 1.25rem; margin: 32px 0 8px; }
 .phone-start .btn-primary, .phone-start .btn-ghost { justify-content: center; }
 .phone-start .btn-ghost { color: #1d2433; border-color: #d5dce8; }
 .phone-start .btn-primary { background: #2f5bd3; color: #fff; }
+
+/* ---------- Typed math (MathLive) ---------- */
+.math-input { display: flex; gap: 8px; align-items: stretch; }
+.math-host { flex: 1; min-width: 0; }
+.math-field { display: block; width: 100%; min-height: 44px; font-size: 20px; padding: 6px 10px; border: 1.5px solid #d5dce8; border-radius: 10px; background: #fff; color: #1d2433; }
+.math-field:focus-within { outline: 2px solid #2f5bd3; outline-offset: 1px; border-color: transparent; }
+.math-input button { font: inherit; font-weight: 600; padding: 0 12px; min-height: 44px; border: 1.5px solid #2f5bd3; border-radius: 10px; background: #fff; color: #2f5bd3; cursor: pointer; white-space: nowrap; }
+.math-input button:disabled { opacity: 0.45; cursor: default; }

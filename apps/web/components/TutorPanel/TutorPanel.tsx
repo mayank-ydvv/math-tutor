@@ -1,5 +1,6 @@
 "use client";
 
+import { MathInput } from "@/components/MathInput/MathInput";
 import { AskBox } from "./AskBox";
 import { Conversation } from "./Conversation";
 
@@ -12,6 +13,7 @@ export function TutorPanel() {
       </header>
       <Conversation />
       <footer>
+        <MathInput />
         <AskBox />
       </footer>
     </aside>

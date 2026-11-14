@@ -180,3 +180,40 @@ export function currentPage(editor: Editor): NotebookPage | null {
     return d(p) < d(best) ? p : best;
   });
 }
+
+/** Shapes that are the student's work (not page backgrounds) inside a page. O(shapes in page). */
+function studentShapesIn(editor: Editor, rect: Rect) {
+  const ids = editor.getShapeIdsInsideBounds(new Box(rect.x, rect.y, rect.w, rect.h));
+  return [...ids].map((id) => editor.getShape(id)).filter((s) => s && !isPageMeta(s.meta));
+}
+
+/**
+ * Put typed math on the page as the student's own line: an SVG image just below their
+ * lowest work (or at the first ruled line), left of the margin like handwriting.
+ */
+export function addTypedLine(editor: Editor, page: NotebookPage, src: string, w: number, h: number, latex: string): void {
+  let bottom = page.rect.y + 100;
+  for (const s of studentShapesIn(editor, page.rect)) {
+    const b = s ? editor.getShapePageBounds(s) : undefined;
+    if (b && b.maxY > bottom) bottom = b.maxY;
+  }
+  const y = Math.min(bottom + h * 0.4, page.rect.y + page.rect.h - h);
+  const assetId = AssetRecordType.createId();
+  const asset: TLImageAsset = {
+    id: assetId,
+    typeName: "asset",
+    type: "image",
+    meta: {},
+    props: { name: "typed-math.svg", src, w, h, mimeType: "image/svg+xml", isAnimated: false },
+  };
+  editor.run(() => {
+    editor.createAssets([asset]);
+    editor.createShape<TLImageShape>({
+      type: "image",
+      x: page.rect.x + 110,
+      y,
+      meta: { typedMath: true, latex },
+      props: { assetId, w, h },
+    });
+  });
+}
