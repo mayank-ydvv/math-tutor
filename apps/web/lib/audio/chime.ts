@@ -1,13 +1,11 @@
-import { createStore } from "@/lib/store";
-
-/** The one sound the tutor makes unasked (spec §1): off unless the student turns it on. */
-export const chimeEnabled = createStore(false);
+import { settings } from "@/lib/settings";
 
 let ctx: AudioContext | null = null;
 
-/** A soft two-note chime via WebAudio: no audio file to download. */
+/** The one sound the tutor makes unasked (spec §1), off unless enabled. A soft two-note
+ * chime via WebAudio: no audio file to download. */
 export function playMistakeChime(): void {
-  if (!chimeEnabled.get() || typeof AudioContext === "undefined") return;
+  if (!settings.get().chime || typeof AudioContext === "undefined") return;
   ctx ??= new AudioContext();
   const t = ctx.currentTime;
   [660, 520].forEach((freq, i) => {

@@ -4,6 +4,7 @@ import { bboxToWorldRect, type BBox } from "@/lib/coords";
 import { DirtyRegions } from "@/lib/dirtyRegion";
 import { createIdleTrigger, type IdleTrigger } from "@/lib/idle";
 import { blobToBase64 } from "@/lib/image";
+import { settings } from "@/lib/settings";
 import { applyCheckResult } from "@/lib/tools/render";
 import { flashMark } from "@/lib/tutorStore";
 import { exportRegion, notebookPages } from "./notebook";
@@ -54,6 +55,7 @@ export class CheckScheduler {
         region: await blobToBase64(img.blob),
         bbox,
         sessionId: this.opts.sessionId,
+        roastLevel: settings.get().roastLevel,
       });
       if (this.disposed) return;
       const flagged = applyCheckResult(pageId, res);

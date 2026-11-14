@@ -10,6 +10,7 @@ import { playMistakeChime } from "@/lib/audio/chime";
 import { renderPdf } from "@/lib/pdf";
 import { useStore } from "@/lib/store";
 import { pageLines } from "@/lib/lines";
+import { hydrateSettings } from "@/lib/settings";
 import { tutorMarks } from "@/lib/tutorStore";
 import { CheckScheduler } from "./checkScheduler";
 import { BusyToast, ExportPreview } from "./ExportPreview";
@@ -36,6 +37,7 @@ export default function NotebookCanvas({ sessionId, debug }: { sessionId: string
   const onMount = useCallback(
     (editor: Editor) => {
       editorStore.set(editor);
+      hydrateSettings();
       tutorMarks.set(new Map());
       pageLines.set(new Map());
       if (debug) Object.assign(window, { __tutor: { editor, notebookPages, tutorMarks, pageLines, renderPdf } });

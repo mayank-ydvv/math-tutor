@@ -7,6 +7,7 @@ import { stopSpeaking } from "@/lib/audio/tts";
 import { addEntry, fail, recentStudent, status, statusMessage } from "@/lib/conversation";
 import { blobToBase64 } from "@/lib/image";
 import { linesForAsk, mergeLines } from "@/lib/lines";
+import { settings } from "@/lib/settings";
 import type { AudioMessage } from "@/lib/tools/schema";
 import { clearHighlights, renderToolCall } from "@/lib/tools/render";
 
@@ -106,6 +107,8 @@ export class TutorSession {
           recentTranscript: older.reverse(),
           snapshot,
           lines: linesForAsk(page.id),
+          roastLevel: settings.get().roastLevel,
+          examMode: settings.get().examMode,
         },
         (event) => {
           if (event.kind === "tool") {

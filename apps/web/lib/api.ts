@@ -65,6 +65,7 @@ export interface CheckRequest {
   /** The region in page coords. */
   bbox: [number, number, number, number];
   sessionId?: string;
+  roastLevel?: number;
 }
 
 /** POST /check. Throws on HTTP errors or a response that doesn't match the contract. */
