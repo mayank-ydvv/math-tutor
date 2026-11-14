@@ -29,5 +29,6 @@ __pycache__/
 test-results/
 playwright-report/
 
-# VAD runtime assets, copied from node_modules by scripts/copy-vad-assets.mjs
+# Runtime assets copied from node_modules by apps/web/scripts/copy-assets.mjs
 apps/web/public/vad/
+apps/web/public/mathlive/
