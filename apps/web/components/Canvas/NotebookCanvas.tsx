@@ -15,6 +15,9 @@ import { renderPdf } from "@/lib/pdf";
 import { useStore } from "@/lib/store";
 import { pageLines } from "@/lib/lines";
 import { hydrateSettings } from "@/lib/settings";
+import { waitForAuth } from "@/lib/sync/auth";
+import { SessionSync } from "@/lib/sync/sessionSync";
+import { isUuid, supabase } from "@/lib/sync/supabase";
 import { tutorMarks } from "@/lib/tutorStore";
 import { CheckScheduler } from "./checkScheduler";
 import { BusyToast, ExportPreview } from "./ExportPreview";
@@ -46,8 +49,21 @@ export default function NotebookCanvas({ sessionId, debug }: { sessionId: string
       pageLines.set(new Map());
       if (debug) Object.assign(window, { __tutor: { editor, notebookPages, tutorMarks, pageLines, renderPdf } });
       loadPages(editor);
-      void ensureFirstPage(editor, sessionId);
       editor.setCurrentTool("draw");
+
+      // Signed in with sync on: pull this session from other devices first, so a session
+      // that already has pages doesn't also get a fresh blank one.
+      let sync: SessionSync | null = null;
+      let disposed = false;
+      void (async () => {
+        const sb = supabase();
+        const user = await waitForAuth();
+        if (sb && user && isUuid(sessionId) && !disposed) {
+          sync = new SessionSync(sb, editor, sessionId, user, debug);
+          await sync.start();
+        }
+        if (!disposed) await ensureFirstPage(editor, sessionId);
+      })();
 
       const offPalm = attachPalmRejection(editor.getContainer(), () =>
         editor.updateInstanceState({ isPenMode: true }),
@@ -58,6 +74,8 @@ export default function NotebookCanvas({ sessionId, debug }: { sessionId: string
       const offInk = watchInk(editor, (pageId, bbox) => checks.markDirty(pageId, bbox), checks.poke);
 
       return () => {
+        disposed = true;
+        sync?.dispose();
         offInk();
         checks.dispose();
         offPalm();

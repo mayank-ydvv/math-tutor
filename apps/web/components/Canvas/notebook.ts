@@ -14,6 +14,12 @@ import { createStore } from "@/lib/store";
 /** Sorted (top to bottom) notebook pages of the open session. */
 export const notebookPages = createStore<readonly NotebookPage[]>([]);
 
+/** Sync listens here for pages made on this device (not ones that arrived from another). */
+export const pageHooks: {
+  onAdded?: (page: NotebookPage, image: EncodedImage) => void;
+  onRemoved?: (pageId: string) => void;
+} = {};
+
 interface PageMeta {
   notebookPage: true;
   pageId: string;
@@ -48,10 +54,15 @@ export function loadPages(editor: Editor): NotebookPage[] {
  * Append a page whose background is `image`, as a locked image shape at the back.
  * O(1) shapes created; the asset goes to the store's asset storage (IndexedDB locally).
  */
-export async function addPage(editor: Editor, image: EncodedImage, kind: PageKind): Promise<NotebookPage> {
+export async function addPage(
+  editor: Editor,
+  image: EncodedImage,
+  kind: PageKind,
+  opts: { id?: string; remote?: boolean } = {},
+): Promise<NotebookPage> {
   const pages = notebookPages.get();
   const rect = nextPageRect(pages, image.h / image.w);
-  const page: NotebookPage = { id: crypto.randomUUID(), index: pages.length, kind, rect };
+  const page: NotebookPage = { id: opts.id ?? crypto.randomUUID(), index: pages.length, kind, rect };
 
   const assetId = AssetRecordType.createId();
   const draft: TLImageAsset = {
@@ -92,6 +103,7 @@ export async function addPage(editor: Editor, image: EncodedImage, kind: PageKin
   );
 
   notebookPages.set([...pages, page]);
+  if (!opts.remote) pageHooks.onAdded?.(page, image);
   return page;
 }
 
@@ -165,6 +177,7 @@ export function dropUntouchedStarterPage(editor: Editor): void {
     { history: "ignore", ignoreShapeLock: true },
   );
   notebookPages.set([]);
+  pageHooks.onRemoved?.(pages[0].id);
 }
 
 /** The page under the middle of the viewport (O(log P)), else the nearest one. */
