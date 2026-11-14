@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { listenState, type ListenState } from "@/lib/audio/listener";
 import { speaking } from "@/lib/audio/tts";
 import { status, statusMessage } from "@/lib/conversation";
 import { useStore } from "@/lib/store";
 import { TutorSession } from "./tutorSession";
 
-const LABEL: Record<string, string> = {
+const PTT_LABEL: Record<string, string> = {
   idle: "Hold to ask",
   listening: "Listening…",
   transcribing: "Got it…",
@@ -15,12 +16,22 @@ const LABEL: Record<string, string> = {
   error: "Hold to ask",
 };
 
-/** Hold to talk. The press is also the user gesture iOS needs to open the mic. */
-export function PushToTalk({ sessionId }: { sessionId: string }) {
+const DOT: Record<ListenState, { label: string; action: string }> = {
+  off: { label: "Start listening", action: "Start always-on listening" },
+  starting: { label: "Starting…", action: "Starting the microphone" },
+  listening: { label: "Listening", action: "Stop listening" },
+  hearing: { label: "Hearing you", action: "Stop listening" },
+  paused: { label: "Paused · tap to resume", action: "Resume listening" },
+  error: { label: "Mic unavailable · retry", action: "Try starting the microphone again" },
+};
+
+/** The mic dot (always-on listening) and the hold-to-talk button (fallback). */
+export function VoiceControls({ sessionId }: { sessionId: string }) {
   const session = useRef<TutorSession | null>(null);
   const s = useStore(status);
   const talking = useStore(speaking);
   const message = useStore(statusMessage);
+  const listen = useStore(listenState);
   const shown = talking && s === "idle" ? "speaking" : s;
 
   useEffect(() => {
@@ -31,9 +42,16 @@ export function PushToTalk({ sessionId }: { sessionId: string }) {
 
   const start = () => void session.current?.pressStart();
   const end = () => session.current?.pressEnd();
+  const toggleListening = () => {
+    const t = session.current;
+    if (!t) return;
+    if (listen === "listening" || listen === "hearing") void t.stopListening();
+    else if (listen === "paused") void t.resumeListening();
+    else if (listen !== "starting") void t.startListening();
+  };
 
   return (
-    <div className="ptt" data-status={shown}>
+    <div className="voice" data-status={shown}>
       {message && (
         <p className="ptt-message" role="alert">
           {message}
@@ -41,8 +59,19 @@ export function PushToTalk({ sessionId }: { sessionId: string }) {
       )}
       <button
         type="button"
+        className="mic-dot"
+        data-listen={listen}
+        onClick={toggleListening}
+        aria-label={DOT[listen].action}
+        aria-pressed={listen === "listening" || listen === "hearing"}
+      >
+        <span className="mic-dot-light" aria-hidden />
+        <span aria-live="polite">{DOT[listen].label}</span>
+      </button>
+      <button
+        type="button"
         className="ptt-button"
-        aria-label={LABEL[shown]}
+        aria-label={PTT_LABEL[shown]}
         aria-pressed={s === "listening"}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -67,7 +96,7 @@ export function PushToTalk({ sessionId }: { sessionId: string }) {
         </svg>
       </button>
       <span className="ptt-label" aria-live="polite">
-        {LABEL[shown]}
+        {PTT_LABEL[shown]}
       </span>
     </div>
   );

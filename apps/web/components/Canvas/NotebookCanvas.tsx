@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { Tldraw, type Editor, type TLComponents } from "tldraw";
 import "tldraw/tldraw.css";
-import { PushToTalk } from "@/components/MicStatus/PushToTalk";
+import { VoiceControls } from "@/components/MicStatus/VoiceControls";
 import { WebcamCapture } from "@/components/PaperMode/WebcamCapture";
 import { TutorFeed } from "@/components/TutorPanel/TutorFeed";
 import { playMistakeChime } from "@/lib/audio/chime";
@@ -70,7 +70,7 @@ export default function NotebookCanvas({ sessionId, debug }: { sessionId: string
       <BusyToast />
       <WebcamCapture />
       <TutorFeed />
-      <PushToTalk sessionId={sessionId} />
+      <VoiceControls sessionId={sessionId} />
     </div>
   );
 }
