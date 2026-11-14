@@ -34,10 +34,30 @@ class Settings(BaseSettings):
     agent_model: str = ""
 
     ocr_provider: Literal["gemini", "mathpix", "fake"] = "gemini"
+    ocr_model: str = ""
     mathpix_app_id: str = ""
     mathpix_app_key: str = ""
 
     tts_provider: Literal["browser", "openai", "elevenlabs"] = "browser"
+
+    # Defaults per provider when GATE_MODEL / AGENT_MODEL / OCR_MODEL are empty.
+    # Gemini ids checked against https://aistudio.google.com/docs/models (Nov 2026).
+    def agent_model_name(self) -> str:
+        return self.agent_model or _DEFAULT_MODELS[self.llm_provider][0]
+
+    def gate_model_name(self) -> str:
+        return self.gate_model or _DEFAULT_MODELS[self.llm_provider][1]
+
+    def ocr_model_name(self) -> str:
+        return self.ocr_model or _DEFAULT_MODELS["gemini"][0]
+
+
+_DEFAULT_MODELS: dict[str, tuple[str, str]] = {
+    # provider: (agent / OCR model, gate model)
+    "gemini": ("gemini-3.8-flash", "gemini-3.5-flash-lite"),
+    "anthropic": ("", ""),  # filled in when the Claude provider is wired
+    "fake": ("fake-agent", "fake-gate"),
+}
 
 
 @lru_cache(maxsize=1)

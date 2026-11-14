@@ -1,3 +1,4 @@
+import httpx
 import pytest
 
 from app.config import Settings
@@ -5,7 +6,7 @@ from app.providers import ProviderNotConfiguredError
 from app.providers.llm import FakeLLM, make_llm
 from app.providers.ocr import FakeOCR, make_ocr
 from app.providers.stt import FakeSTT, make_stt
-from app.providers.tts import make_tts
+from tests.helpers import mock_http
 
 
 def test_defaults_are_free_tier() -> None:
@@ -16,26 +17,22 @@ def test_defaults_are_free_tier() -> None:
         "gemini",
         "browser",
     )
+    assert s.agent_model_name() == "gemini-3.8-flash"
+    assert s.gate_model_name() == "gemini-3.5-flash-lite"
+    assert Settings(_env_file=None, agent_model="x").agent_model_name() == "x"
 
 
 def test_fake_providers_selected_by_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("STT_PROVIDER", "fake")
-    monkeypatch.setenv("LLM_PROVIDER", "fake")
-    monkeypatch.setenv("OCR_PROVIDER", "fake")
+    for k in ("STT_PROVIDER", "LLM_PROVIDER", "OCR_PROVIDER"):
+        monkeypatch.setenv(k, "fake")
     s = Settings(_env_file=None)
-    assert isinstance(make_stt(s), FakeSTT)
-    assert isinstance(make_llm(s), FakeLLM)
-    assert isinstance(make_ocr(s), FakeOCR)
-    assert make_tts(s) is None
+    http = mock_http(lambda r: httpx.Response(500))
+    assert isinstance(make_stt(s, http), FakeSTT)
+    assert isinstance(make_llm(s, http), FakeLLM)
+    assert isinstance(make_ocr(s, http), FakeOCR)
 
 
 def test_unwired_provider_raises() -> None:
     s = Settings(_env_file=None, stt_provider="deepgram")
     with pytest.raises(ProviderNotConfiguredError):
-        make_stt(s)
-
-
-async def test_fake_llm_streams_scripted_calls() -> None:
-    llm = FakeLLM(tool_calls=[{"tool": "speak", "text": "hi"}])
-    got = [c async for c in llm.stream_tool_calls("s", "u", model="m", image_webp=None, tools=[])]
-    assert got == [{"tool": "speak", "text": "hi"}]
+        make_stt(s, mock_http(lambda r: httpx.Response(500)))

@@ -2,4 +2,8 @@
 
 
 class ProviderNotConfiguredError(RuntimeError):
-    """Raised when the selected provider is missing an API key or is not built yet."""
+    """The selected provider is missing an API key or is not built yet."""
+
+
+class ProviderError(RuntimeError):
+    """The provider answered with an error or something we could not parse."""
