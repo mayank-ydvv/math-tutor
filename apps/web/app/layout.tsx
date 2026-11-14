@@ -21,9 +21,18 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+// Your own handwriting font (e.g. made with Calligraphr): put it in public/fonts/ and set
+// NEXT_PUBLIC_HANDWRITING_FONT_URL=/fonts/yours.woff2. Kalam is the stand-in until then.
+const studentFont = process.env.NEXT_PUBLIC_HANDWRITING_FONT_URL;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
+      {studentFont && (
+        <head>
+          <style>{`@font-face{font-family:"StudentHand";src:url(${JSON.stringify(studentFont)});font-display:swap}`}</style>
+        </head>
+      )}
       <body>
         {children}
         <ServiceWorker />

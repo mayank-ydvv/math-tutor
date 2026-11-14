@@ -1,3 +1,4 @@
+import { DefaultColorStyle } from "tldraw";
 import { currentPage, exportRegion } from "@/components/Canvas/notebook";
 import { editorStore } from "@/components/Canvas/sessionState";
 import { ask } from "@/lib/api";
@@ -5,6 +6,7 @@ import { Mic } from "@/lib/audio/mic";
 import { AudioSocket } from "@/lib/audio/socket";
 import { stopSpeaking } from "@/lib/audio/tts";
 import { addEntry, fail, recentStudent, status, statusMessage } from "@/lib/conversation";
+import { penColorHex } from "@/lib/handwriting";
 import { blobToBase64 } from "@/lib/image";
 import { linesForAsk, mergeLines } from "@/lib/lines";
 import { settings } from "@/lib/settings";
@@ -98,6 +100,11 @@ export class TutorSession {
     try {
       const snapshot = await blobToBase64((await exportRegion(editor, page.rect)).blob);
       clearHighlights();
+      const ctx = {
+        pageId: page.id,
+        penColor: penColorHex(editor.getStyleForNextShape(DefaultColorStyle)),
+        pageAspect: page.rect.h / page.rect.w,
+      };
       let first = true;
       await ask(
         {
@@ -114,7 +121,7 @@ export class TutorSession {
           if (event.kind === "tool") {
             if (first) mark("speech_end → first tool call", this.speechEndAt);
             first = false;
-            renderToolCall(event.call, { pageId: page.id });
+            renderToolCall(event.call, ctx);
           } else if (event.event.type === "lines") {
             mergeLines(page.id, event.event.lines);
           } else if (event.event.type === "error") {

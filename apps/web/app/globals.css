@@ -173,3 +173,16 @@ h2 { font-size: 1.25rem; margin: 32px 0 8px; }
 .switch input { width: 20px; height: 20px; margin-top: 3px; accent-color: var(--accent); flex: none; }
 .switch span { display: grid; }
 .switch small { color: var(--ink-soft); font-size: 0.875rem; }
+
+/* ---------- Tutor handwriting + graphs ---------- */
+:root { --hand-font: "StudentHand", "Kalam", "Bradley Hand", cursive; }
+.hw { position: absolute; overflow: visible; animation: hw-reveal var(--reveal, 450ms) ease-out both; }
+.hw-text text { font-family: var(--hand-font); }
+.hw-math { display: flex; align-items: center; transform-origin: left center; }
+.hw-math svg { height: 82%; width: auto; overflow: visible; }
+@keyframes hw-reveal { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -2% -20% 0); } }
+@media (prefers-reduced-motion: reduce) { .hw { animation: none; } }
+
+.tutor-graph { position: absolute; margin: 0; background: rgba(255, 255, 255, 0.92); border: 1.5px solid #c9d3e3; border-radius: 10px; overflow: hidden; }
+.tutor-graph figcaption { position: absolute; left: 8px; top: 4px; font: 600 14px/1.2 var(--hand-font); color: #2f5bd3; }
+.tutor-graph .function-plot .x.axis .tick text, .tutor-graph .function-plot .y.axis .tick text { font-size: 10px; }

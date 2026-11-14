@@ -3,6 +3,8 @@
 import { bboxToWorldRect } from "@/lib/coords";
 import { useStore } from "@/lib/store";
 import { tutorLayerVisible, tutorMarks, type TutorMark } from "@/lib/tutorStore";
+import { GraphMark } from "./GraphMark";
+import { HandwritingMark } from "./HandwritingMark";
 import { notebookPages } from "./notebook";
 
 /** Extra room around a circled line, world units. */
@@ -10,6 +12,8 @@ const CIRCLE_PAD = 14;
 
 function Mark({ mark, page }: { mark: TutorMark; page: { x: number; y: number; w: number; h: number } }) {
   const r = bboxToWorldRect(mark.bbox, page);
+  if (mark.kind === "handwriting") return <HandwritingMark mark={mark} rect={r} />;
+  if (mark.kind === "graph") return <GraphMark mark={mark} rect={r} />;
   if (mark.kind !== "mistake") {
     return (
       <div className={`tutor-mark tutor-${mark.kind}`} style={{ left: r.x, top: r.y, width: r.w, height: r.h }} />
