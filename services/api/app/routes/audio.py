@@ -1,9 +1,11 @@
 """WS /audio: utterance audio in, transcript + gate decision out (spec §7)."""
 
 import json
+from collections import deque
 
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 
+from app.agent.gate import GateDecision, classify
 from app.deps import Providers
 from app.logs import log_event, timed
 from app.providers import ProviderError, ProviderNotConfiguredError
@@ -16,7 +18,41 @@ MAX_UTTERANCE_BYTES = 60 * BYTES_PER_SECOND  # one utterance never needs more th
 MIN_UTTERANCE_BYTES = BYTES_PER_SECOND // 4  # shorter than 250 ms is a click, not speech
 
 
-async def handle_utterance(ws: WebSocket, providers: Providers, audio: bytes, mode: str) -> None:
+RECENT = 3  # sentences of context for the gate and the agent
+
+
+async def decide(
+    providers: Providers, text: str, mode: str, recent: deque[str], require_wake_word: bool
+) -> GateDecision:
+    if mode == "ptt":
+        # Push-to-talk: the student pressed the button, so they are addressing the tutor.
+        # "stop" still works as a command.
+        ruled = (
+            await classify(providers.llm, "", text)
+            if text.strip().lower().startswith("stop")
+            else None
+        )
+        if ruled is not None and ruled.command:
+            return ruled
+        return GateDecision(bool(text), reason="push-to-talk")
+    with timed("gate"):
+        return await classify(
+            providers.llm,
+            providers.settings.gate_model_name(),
+            text,
+            list(recent),
+            require_wake_word,
+        )
+
+
+async def handle_utterance(
+    ws: WebSocket,
+    providers: Providers,
+    audio: bytes,
+    mode: str,
+    recent: deque[str],
+    require_wake_word: bool = False,
+) -> None:
     if len(audio) < MIN_UTTERANCE_BYTES:
         await ws.send_json({"type": "final", "text": ""})
         await ws.send_json({"type": "gate", "ask": False})
@@ -29,10 +65,13 @@ async def handle_utterance(ws: WebSocket, providers: Providers, audio: bytes, mo
         await ws.send_json({"type": "error", "message": str(e)})
         return
     await ws.send_json({"type": "final", "text": text})
-    # Push-to-talk means the student is addressing the tutor; always-on mode goes
-    # through the intent gate (Phase 5).
-    ask = bool(text) and mode == "ptt"
-    await ws.send_json({"type": "gate", "ask": ask})
+    decision = await decide(providers, text, mode, recent, require_wake_word)
+    if text:
+        recent.append(text)
+    if decision.command:
+        await ws.send_json({"type": "command", "name": decision.command})
+    log_event("gate_decision", ask=decision.ask, reason=decision.reason, mode=mode)
+    await ws.send_json({"type": "gate", "ask": decision.ask})
 
 
 @router.websocket("/audio")
@@ -41,6 +80,7 @@ async def audio(ws: WebSocket, sessionId: str = Query(min_length=1, max_length=6
     providers: Providers = ws.app.state.providers
     buf = bytearray()
     overflow = False
+    recent: deque[str] = deque(maxlen=RECENT)  # O(1) memory per connection
     try:
         while True:
             msg = await ws.receive()
@@ -68,7 +108,14 @@ async def audio(ws: WebSocket, sessionId: str = Query(min_length=1, max_length=6
                 overflow = False
                 if overflow_seen:
                     log_event("utterance_truncated", session=sessionId)
-                await handle_utterance(ws, providers, utterance, str(data.get("mode", "auto")))
+                await handle_utterance(
+                    ws,
+                    providers,
+                    utterance,
+                    str(data.get("mode", "auto")),
+                    recent,
+                    bool(data.get("requireWakeWord", False)),
+                )
             elif kind == "cancel":
                 buf.clear()
                 overflow = False
