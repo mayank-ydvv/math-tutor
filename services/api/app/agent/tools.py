@@ -5,6 +5,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, field_validator
 
+from app.agent.graph import normalize_graph_expr, valid_x_range
 from app.logs import log_event
 
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
@@ -47,6 +48,21 @@ class DrawGraph(_Tool):
     expr: str = Field(min_length=1, max_length=500)
     nearLineId: str
     xRange: tuple[float, float] | None = None
+
+    @field_validator("expr")
+    @classmethod
+    def plottable(cls, v: str) -> str:
+        norm = normalize_graph_expr(v)
+        if norm is None:
+            raise ValueError("expression is not a plottable function of x")
+        return norm
+
+    @field_validator("xRange")
+    @classmethod
+    def sane_range(cls, v: tuple[float, float] | None) -> tuple[float, float] | None:
+        if not valid_x_range(v):
+            raise ValueError("xRange must be [lo, hi] with lo < hi")
+        return v
 
 
 ToolCall = Annotated[
