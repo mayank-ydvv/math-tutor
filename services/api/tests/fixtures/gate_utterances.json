@@ -1,0 +1,27 @@
+{
+  "_about": "Phase 5 acceptance set (spec §13): background speech that must NOT trigger the tutor, and questions that must. Context is what the student said just before.",
+  "non_questions": [
+    { "text": "ugh I hate this", "recent": [] },
+    { "text": "mom I'll be down in five minutes", "recent": [] },
+    { "text": "okay so two x plus three equals seven", "recent": ["let me write this down"] },
+    { "text": "carry the one and that gives me forty two", "recent": ["six times seven"] },
+    { "text": "yeah I'll call you back after I finish this", "recent": ["hello", "I'm doing my math homework"] },
+    { "text": "find the Laplace transform of e to the minus two t times u of t", "recent": [] },
+    { "text": "this is so boring I want to play games", "recent": [] },
+    { "text": "bro did you see the match last night", "recent": [] },
+    { "text": "minus b plus or minus the square root of b squared minus four a c", "recent": ["quadratic formula"] },
+    { "text": "I think I'll take a break after this one", "recent": ["okay that's done"] }
+  ],
+  "questions": [
+    { "text": "wait why is this negative", "recent": ["so x equals minus two"] },
+    { "text": "how do I start the first problem", "recent": [] },
+    { "text": "can you check my last line", "recent": [] },
+    { "text": "is the derivative of x cubed three x squared", "recent": [] },
+    { "text": "what do I do after I factor this", "recent": ["x squared minus five x plus six"] },
+    { "text": "can you graph this function for me", "recent": [] },
+    { "text": "finish this integral for me please", "recent": [] },
+    { "text": "I'm stuck on part b what should I try", "recent": [] },
+    { "text": "does this sign look right to you", "recent": ["two x equals ten"] },
+    { "text": "what's the next step here", "recent": ["I subtracted three from both sides"] }
+  ]
+}
