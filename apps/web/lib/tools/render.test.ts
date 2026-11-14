@@ -93,6 +93,16 @@ describe("applyCheckResult", () => {
     expect(pageLines.get().get("p1")?.has("L4")).toBe(true);
   });
 
+  it("speaks a roast that comes with a mistake", () => {
+    applyCheckResult("p1", {
+      lines: [{ id: "L2", latex: "2x=10", bbox: [100, 260, 400, 300] }],
+      mistakes: [{ lineId: "L2", note: "sign flipped", roast: "Ah yes, the self-flipping plus sign." }],
+      removed: [],
+      cleared: [],
+    });
+    expect(speak).toHaveBeenCalledWith("Ah yes, the self-flipping plus sign.");
+  });
+
   it("ignores a mistake on an unknown line", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(renderToolCall({ tool: "mark_mistake", lineId: "L9", note: "x" }, { pageId: "p1" })).toBe(false);

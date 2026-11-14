@@ -67,6 +67,14 @@ export function applyCheckResult(pageId: string, res: CheckResponse): number {
   }
   removeLines(pageId, res.removed);
   let flagged = 0;
-  for (const m of res.mistakes) if (markMistake(pageId, m.lineId, m.note)) flagged++;
+  for (const m of res.mistakes) {
+    if (!markMistake(pageId, m.lineId, m.note)) continue;
+    flagged++;
+    // Roast mode is opt-in, so its punchline is the one thing said without being asked.
+    if (m.roast) {
+      addEntry("tutor", m.roast);
+      speak(m.roast);
+    }
+  }
   return flagged;
 }
