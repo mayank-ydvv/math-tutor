@@ -1,0 +1,80 @@
+:root {
+  --paper: #fbf8f1;
+  --rule: #dfe6ef;
+  --margin: #f0b6b0;
+  --ink: #1d2433;
+  --ink-soft: #5b6475;
+  --accent: #2f5bd3;
+  --accent-ink: #ffffff;
+  --mistake: #d93a2b;
+  --ok: #2e8b57;
+  --radius: 12px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #16181d;
+    --rule: #262a33;
+    --margin: #5a2f2c;
+    --ink: #e8ebf1;
+    --ink-soft: #9aa3b2;
+    --accent: #7b9bff;
+    --accent-ink: #0d1020;
+    --mistake: #ff6b5c;
+    --ok: #5fd08e;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--accent); }
+
+/* Ruled notebook paper with a margin line. */
+.paper {
+  min-height: 100dvh;
+  background-image:
+    linear-gradient(to right, transparent 63px, var(--margin) 63px, var(--margin) 65px, transparent 65px),
+    repeating-linear-gradient(to bottom, transparent 0 31px, var(--rule) 31px 32px);
+  padding: max(48px, env(safe-area-inset-top)) 16px 48px 88px;
+}
+
+.shell { max-width: 640px; }
+
+h1 { font-size: clamp(2rem, 6vw, 2.75rem); line-height: 1.15; margin: 0 0 16px; letter-spacing: -0.02em; }
+h2 { font-size: 1.25rem; margin: 32px 0 8px; }
+.lede { font-size: 1.125rem; color: var(--ink-soft); margin: 0 0 32px; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 24px; }
+
+.btn-primary, .btn-ghost {
+  font: inherit; font-weight: 600; border-radius: 999px; padding: 12px 22px;
+  min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;
+}
+.btn-primary { background: var(--accent); color: var(--accent-ink); border: 0; }
+.btn-ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--rule); }
+.btn-primary:focus-visible, .btn-ghost:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.status { display: inline-flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--ink-soft); margin: 0; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-soft); }
+.status[data-status="up"] .status-dot { background: var(--ok); }
+.status[data-status="down"] .status-dot { background: var(--mistake); }
+
+.features { list-style: none; padding: 0; margin: 0; display: grid; gap: 0; }
+.features li { min-height: 32px; display: flex; gap: 10px; align-items: baseline; }
+.features strong { white-space: nowrap; }
+
+@media (max-width: 480px) {
+  .paper { padding-left: 16px; background-image: repeating-linear-gradient(to bottom, transparent 0 31px, var(--rule) 31px 32px); }
+  .features li { flex-direction: column; gap: 0; margin-bottom: 8px; }
+}
