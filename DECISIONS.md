@@ -123,3 +123,40 @@ Choices the spec left open, and the reason for each. Newest at the bottom of eac
 - **Wake-word-only mode** (setting): in noisy rooms, only sentences with "hey tutor" are answered.
 - **Background tabs:** listening pauses when the tab is hidden. On visible, desktop and Android resume automatically. iOS (including iPadOS reporting as a Mac) shows "Paused · tap to resume", because resuming audio needs a tap there. A screen wake lock is held while listening and re-acquired on return.
 - **Verified in the browser pane** with a synthetic speech clip played into a stubbed `getUserMedia` (the pane blocks real mics): VAD heard it 63 ms after it began, ended the utterance when it stopped, and the 5.15 s clip went through WS `/audio`, STT and the gate.
+
+## Phase 6 — Cross-device and sync
+
+- **`/ask` reads lines from the shared server line cache** when the client sends none. If the page is already cached, there's no OCR; otherwise the snapshot is OCR'd *into* the cache. Line ids therefore match `/check` on every device. The ad-hoc ids from Phase 2 are gone.
+- **Layouts** (`lib/layout.ts`):
+  - phone: width < 640;
+  - tablet: any coarse (touch) pointer, or a window narrower than 1024;
+  - laptop: everything else.
+  So an iPad Pro in landscape stays voice-first. The laptop gets a 360 px side panel (conversation, sync status, typed math, typed questions). The phone gets a bottom sheet (latest reply when collapsed; conversation and ask box when expanded) plus a photo-first start card on a fresh notebook. Pinch-zoom is tldraw's own.
+- **Typed questions** skip the gate, like push-to-talk.
+- **Typed math (MathLive 0.111):**
+  - Enter renders the LaTeX with MathJax, in the pen colour, as an SVG image shape (`meta.typedMath`) placed below the student's lowest work on the current page.
+  - The ink watcher treats it as a finished stroke, so pen-pause checking covers typed lines too.
+  - MathLive's fonts are copied into `public/mathlive/fonts` with the other runtime assets, and its sounds are off.
+  - Browser automation's synthetic keys don't reach MathLive's hidden input, so this was tested by setting the field's value directly.
+- **Sync is optional.** Without `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`, everything stays on the device and the UI says so. Only real session ids (UUIDs from "Start session") sync.
+- **Auth:** Supabase email magic links (passwordless, free). Signed-in users see their recent sessions on the home page on every device.
+- **What syncs:**
+  - page backgrounds: WebP in a private `pages` bucket under `<user>/<session>/<page>.webp`, plus a `pages` row with `kind`;
+  - pen strokes: page-coordinate points with pressure, plus pen colour and size in `style`;
+  - lasting tutor marks (mistakes, handwriting, graphs) in `annotations`, with the whole mark as `payload`.
+  Highlights (per question) and debug outlines don't sync. Typed-math images don't sync yet.
+- **How it stays consistent:**
+  - Local changes are written as they happen. Other devices get Realtime `postgres_changes`, filtered by `session_id=eq.…`.
+  - Each row id is generated on the device that made the change, so its own echo is ignored. Remote changes are applied with `mergeRemoteChanges`, so local watchers (source `user`) never re-upload them.
+  - A page row is inserted before any ink or mark that references it (per-page promise).
+  - Strokes keep their row id in `meta.syncId`, so a reload doesn't duplicate them.
+  - A synced session loads its remote pages *before* deciding whether to add a starter page.
+- **Schema additions** (`20261114120000_sync.sql`, all additive):
+  - `session_id` on `strokes` and `annotations`: one realtime filter, and a one-column RLS check through `owns_session()`;
+  - `strokes.style`, `pages.kind`;
+  - the `ocr_lines (page_id, line_hash)` uniqueness relaxed to an index;
+  - `pages`, `strokes` and `annotations` added to the `supabase_realtime` publication;
+  - the storage bucket and its per-user policies.
+  Realtime `DELETE` events can't be filtered and carry only the primary key under RLS, so clients ignore ids they don't know.
+- **Not synced yet:** the server's OCR line cache is in memory (a restart re-reads pages on demand); a session's chat transcript; pages created while signed out are uploaded on the next signed-in open (best effort, through tldraw's asset resolver).
+- **Pending:** the acceptance check (a mistake flagged on a phone shows on the laptop within 2 s) needs a Supabase project. The code logs arrival delay with `?debug=1` (`[sync] mark arrived … ms after it was saved`).

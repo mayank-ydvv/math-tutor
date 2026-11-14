@@ -19,6 +19,15 @@ Design rules, data model and API contracts are in the build spec. Choices the sp
 5. `pnpm dev`: web on http://localhost:3000, API on http://localhost:8000.
 6. Check: `curl localhost:8000/health` returns `{"ok":true}`, and the home page shows "Tutor server online".
 
+## Optional: sync across devices (Supabase)
+
+1. Create a free project at [supabase.com](https://supabase.com), and turn on email sign-in under Auth.
+2. Apply the migrations in `supabase/migrations/`, in order (SQL editor, or `supabase db push` with the CLI).
+3. In Auth → URL configuration, add your site URL (e.g. `http://localhost:3000`) as a redirect URL.
+4. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env`, then restart `pnpm dev`.
+
+Sign in from the home page on each device. Your sessions, pages, ink and the tutor's marks follow you.
+
 ## Checks
 
 ```bash
@@ -36,6 +45,8 @@ Click **Start session** on the home page. On the canvas:
 - **PDF** imports homework; each page becomes a locked background.
 - **Photo** and **Webcam** add a photo of a paper page (paper mode).
 - **+ Page** adds a blank ruled page.
+- On a laptop, the side panel has a **math keyboard** (MathLive): type a line and press Enter to put it on the page. It gets checked like handwriting. Below it you can **type a question** to the tutor.
+- On a phone, start by photographing your homework; replies slide up from the bottom.
 - **Region** lets you drag a box to export that area as WebP. A preview opens with a download link.
 - **Tutor** shows or hides the tutor's layer. Student ink is never changed.
 
@@ -64,5 +75,5 @@ Add `?debug=1` to a session URL to log per-stage latency in the console and to o
 | 3 | OCR, line ids, mistake flagging | built; live test needs API keys |
 | 4 | Handwriting, graphs, roast mode | built; live test needs API keys |
 | 5 | Always-on listening | built; gate accuracy test needs a Gemini key |
-| 6 | Cross-device sync | |
+| 6 | Cross-device sync | built; live test needs a Supabase project |
 | 7 | Hardening | |
