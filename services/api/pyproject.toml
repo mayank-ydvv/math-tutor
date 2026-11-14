@@ -2,13 +2,15 @@
 name = "math-tutor-api"
 version = "0.1.0"
 description = "Server for the AI Math Tutor: STT, intent gate, agent, OCR and SymPy checks."
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11,<3.12"  # latex2sympy2 pins antlr4 4.7.2, which breaks on 3.12
 dependencies = [
   "fastapi>=0.115",
   "uvicorn[standard]>=0.32",
   "pydantic>=2.9",
   "pydantic-settings>=2.6",
   "httpx>=0.28",
+  "sympy>=1.13",
+  "latex2sympy2>=1.9",
 ]
 
 [dependency-groups]
@@ -40,3 +42,9 @@ plugins = ["pydantic.mypy"]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["ignore:typing.io is deprecated:DeprecationWarning"]
+
+[[tool.mypy.overrides]]
+# No type stubs upstream.
+module = ["sympy", "sympy.*", "latex2sympy2"]
+ignore_missing_imports = true
