@@ -24,6 +24,7 @@ class CheckRequest(BaseModel):
     region: str = Field(min_length=1, max_length=MAX_SNAPSHOT_B64)
     bbox: tuple[int, int, int, int]
     sessionId: str | None = Field(default=None, max_length=64)
+    roastLevel: int = Field(default=0, ge=0, le=3)
 
     @field_validator("bbox")
     @classmethod
@@ -43,6 +44,7 @@ class LineOut(BaseModel):
 class MistakeOut(BaseModel):
     lineId: str
     note: str
+    roast: str | None = None  # only with roast mode on, for silly slips
 
 
 class CheckResponse(BaseModel):
@@ -59,7 +61,7 @@ def _predecessor(page: PageLines, line: CachedLine) -> CachedLine | None:
     return prev
 
 
-@router.post("/check")
+@router.post("/check", response_model_exclude_none=True)
 async def check(
     req: CheckRequest, providers: Annotated[Providers, Depends(get_providers)]
 ) -> CheckResponse:
@@ -114,12 +116,15 @@ async def check(
     model = providers.settings.gate_model_name()
     with timed("check_notes", mistakes=len(flagged)):
         notes = await asyncio.gather(
-            *(explain_mistake(providers.llm, model, prev.latex, ln.latex) for ln, prev in flagged)
+            *(
+                explain_mistake(providers.llm, model, prev.latex, ln.latex, req.roastLevel)
+                for ln, prev in flagged
+            )
         )
     mistakes: list[MistakeOut] = []
-    for (ln, _), note in zip(flagged, notes, strict=True):
-        ln.note = note
-        mistakes.append(MistakeOut(lineId=ln.id, note=note))
+    for (ln, _), result in zip(flagged, notes, strict=True):
+        ln.note = result.note
+        mistakes.append(MistakeOut(lineId=ln.id, note=result.note, roast=result.roast))
 
     return CheckResponse(
         lines=[LineOut(id=ln.id, latex=ln.latex, bbox=ln.bbox) for ln in update.lines],

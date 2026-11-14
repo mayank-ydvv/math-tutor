@@ -4,7 +4,15 @@ import time
 from collections.abc import AsyncIterator, Sequence
 
 from app.agent.prompt import PromptLine, build_system_prompt, build_user_message
-from app.agent.tools import ALL_TOOLS, ToolCall, tool_declarations, validate_tool_call
+from app.agent.safety import safe_speech
+from app.agent.tools import (
+    ALL_TOOLS,
+    MarkMistake,
+    Speak,
+    ToolCall,
+    tool_declarations,
+    validate_tool_call,
+)
 from app.logs import log_event
 from app.providers.llm import LLMClient
 
@@ -40,6 +48,11 @@ async def run_agent(
         call = validate_tool_call(raw, line_ids=line_ids, allowed=allowed)
         if call is None:
             continue
+        # Blocklist backstop on everything the student will hear or read.
+        if isinstance(call, Speak):
+            call = call.model_copy(update={"text": safe_speech(call.text)})
+        elif isinstance(call, MarkMistake):
+            call = call.model_copy(update={"note": safe_speech(call.note)[:80]})
         if first:
             first = False
             ms = round((time.perf_counter() - start) * 1000, 1)
