@@ -18,7 +18,7 @@ export class Downsampler {
     this.pos = this.ratio;
   }
 
-  push(input: Float32Array): Int16Array {
+  push(input: Float32Array): Int16Array<ArrayBuffer> {
     const out = new Int16Array(Math.ceil(input.length / this.ratio) + 1);
     let n = 0;
     for (let i = 0; i < input.length; i++) {
