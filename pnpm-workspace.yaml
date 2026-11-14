@@ -1,3 +1,5 @@
 packages:
   - apps/*
   - services/*
+allowBuilds:
+  protobufjs: false  # postinstall not needed by onnxruntime-web
