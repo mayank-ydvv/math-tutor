@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { listenState, type ListenState } from "@/lib/audio/listener";
 import { speaking } from "@/lib/audio/tts";
 import { status, statusMessage } from "@/lib/conversation";
+import { activeSession } from "@/lib/sessionStore";
 import { useStore } from "@/lib/store";
 import { TutorSession } from "./tutorSession";
 
@@ -37,7 +38,11 @@ export function VoiceControls({ sessionId }: { sessionId: string }) {
   useEffect(() => {
     const t = new TutorSession(sessionId);
     session.current = t;
-    return () => t.dispose();
+    activeSession.set(t);
+    return () => {
+      activeSession.set(null);
+      t.dispose();
+    };
   }, [sessionId]);
 
   const start = () => void session.current?.pressStart();

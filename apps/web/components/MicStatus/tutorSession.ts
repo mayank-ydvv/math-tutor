@@ -170,6 +170,16 @@ export class TutorSession {
     }
   }
 
+  /** A question typed instead of spoken: it skips the gate, like push-to-talk. */
+  askTyped(text: string): void {
+    const t = text.trim();
+    if (!t) return;
+    stopSpeaking();
+    this.inflight?.abort();
+    addEntry("student", t);
+    void this.runAsk();
+  }
+
   private async runAsk(): Promise<void> {
     const editor = editorStore.get();
     const page = editor ? currentPage(editor) : null;

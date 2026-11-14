@@ -5,7 +5,11 @@ import { Tldraw, type Editor, type TLComponents } from "tldraw";
 import "tldraw/tldraw.css";
 import { VoiceControls } from "@/components/MicStatus/VoiceControls";
 import { WebcamCapture } from "@/components/PaperMode/WebcamCapture";
+import { PhoneStart } from "@/components/PaperMode/PhoneStart";
+import { BottomSheet } from "@/components/TutorPanel/BottomSheet";
 import { TutorFeed } from "@/components/TutorPanel/TutorFeed";
+import { TutorPanel } from "@/components/TutorPanel/TutorPanel";
+import { useLayout } from "@/lib/layout";
 import { playMistakeChime } from "@/lib/audio/chime";
 import { renderPdf } from "@/lib/pdf";
 import { useStore } from "@/lib/store";
@@ -63,14 +67,20 @@ export default function NotebookCanvas({ sessionId, debug }: { sessionId: string
     [sessionId, debug],
   );
 
+  const layout = useLayout();
   return (
-    <div className="canvas-root">
-      <Tldraw persistenceKey={`notebook-${sessionId}`} components={components} onMount={onMount} />
-      <ExportPreview />
-      <BusyToast />
+    <div className="session" data-layout={layout}>
+      <div className="canvas-area">
+        <Tldraw persistenceKey={`notebook-${sessionId}`} components={components} onMount={onMount} />
+        <ExportPreview />
+        <BusyToast />
+        {layout === "tablet" && <TutorFeed />}
+        {layout === "phone" && <PhoneStart />}
+        <VoiceControls sessionId={sessionId} />
+      </div>
+      {layout === "laptop" && <TutorPanel />}
+      {layout === "phone" && <BottomSheet />}
       <WebcamCapture />
-      <TutorFeed />
-      <VoiceControls sessionId={sessionId} />
     </div>
   );
 }

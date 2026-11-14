@@ -13,7 +13,9 @@ const ROAST: Array<{ level: TutorSettings["roastLevel"]; name: string; example: 
 
 export function SettingsForm() {
   const s = useStore(settings);
-  useEffect(hydrateSettings, []);
+  useEffect(() => {
+    hydrateSettings();
+  }, []);
 
   return (
     <form className="settings" onSubmit={(e) => e.preventDefault()}>
