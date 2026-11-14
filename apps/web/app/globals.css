@@ -260,3 +260,14 @@ h2 { font-size: 1.25rem; margin: 32px 0 8px; }
 .math-field:focus-within { outline: 2px solid #2f5bd3; outline-offset: 1px; border-color: transparent; }
 .math-input button { font: inherit; font-weight: 600; padding: 0 12px; min-height: 44px; border: 1.5px solid #2f5bd3; border-radius: 10px; background: #fff; color: #2f5bd3; cursor: pointer; white-space: nowrap; }
 .math-input button:disabled { opacity: 0.45; cursor: default; }
+
+/* ---------- Account + sync ---------- */
+.account { margin: 24px 0 8px; display: grid; gap: 10px; }
+.account h2 { margin: 8px 0 0; }
+.muted { color: var(--ink-soft); margin: 0; }
+.link-button { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+.session-list { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.tutor-panel header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.sync-status { margin: 0; font-size: 0.75rem; color: #5b6475; }
+.sync-status[data-sync="live"] { color: #2e8b57; }
+.sync-status[data-sync="error"] { color: #d93a2b; }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ApiStatus } from "@/components/ApiStatus";
+import { AccountCard } from "@/components/Auth/AccountCard";
 import { StartSessionButton } from "@/components/StartSessionButton";
 
 const FEATURES: ReadonlyArray<[string, string]> = [
@@ -24,6 +25,7 @@ export default function Home() {
           </Link>
         </div>
         <ApiStatus />
+        <AccountCard />
         <h2>What it does</h2>
         <ul className="features">
           {FEATURES.map(([name, text]) => (
