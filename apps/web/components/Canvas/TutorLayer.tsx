@@ -2,8 +2,41 @@
 
 import { bboxToWorldRect } from "@/lib/coords";
 import { useStore } from "@/lib/store";
-import { tutorLayerVisible, tutorMarks } from "@/lib/tutorStore";
+import { tutorLayerVisible, tutorMarks, type TutorMark } from "@/lib/tutorStore";
 import { notebookPages } from "./notebook";
+
+/** Extra room around a circled line, world units. */
+const CIRCLE_PAD = 14;
+
+function Mark({ mark, page }: { mark: TutorMark; page: { x: number; y: number; w: number; h: number } }) {
+  const r = bboxToWorldRect(mark.bbox, page);
+  if (mark.kind !== "mistake") {
+    return (
+      <div className={`tutor-mark tutor-${mark.kind}`} style={{ left: r.x, top: r.y, width: r.w, height: r.h }} />
+    );
+  }
+  // A hand-drawn-looking red ellipse around the line, with the note beside it (or below
+  // it when the line runs close to the right edge of the page).
+  const x = r.x - CIRCLE_PAD;
+  const y = r.y - CIRCLE_PAD;
+  const w = r.w + 2 * CIRCLE_PAD;
+  const h = r.h + 2 * CIRCLE_PAD;
+  const noteRight = r.x + r.w + 220 < page.x + page.w;
+  return (
+    <>
+      <svg className="tutor-mistake" style={{ left: x, top: y, width: w, height: h }} viewBox={`0 0 ${w} ${h}`}>
+        <ellipse cx={w / 2} cy={h / 2} rx={w / 2 - 3} ry={h / 2 - 3} transform={`rotate(-1.5 ${w / 2} ${h / 2})`} />
+      </svg>
+      <p
+        className="tutor-note"
+        style={noteRight ? { left: x + w + 8, top: r.y } : { left: r.x, top: y + h + 4 }}
+        role="note"
+      >
+        {mark.note}
+      </p>
+    </>
+  );
+}
 
 /**
  * The tutor's own layer, mounted in tldraw's `OnTheCanvas` slot. That slot lives inside
@@ -19,18 +52,10 @@ export function TutorLayer() {
 
   const rectById = new Map(pages.map((p) => [p.id, p.rect]));
   return (
-    <div className="tutor-layer" aria-hidden>
+    <div className="tutor-layer">
       {[...marks.values()].map((m) => {
         const page = rectById.get(m.pageId);
-        if (!page) return null; // unknown page: drop, never guess a position
-        const r = bboxToWorldRect(m.bbox, page);
-        return (
-          <div
-            key={m.id}
-            className={`tutor-mark tutor-${m.kind}`}
-            style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
-          />
-        );
+        return page ? <Mark key={m.id} mark={m} page={page} /> : null; // unknown page: never guess
       })}
     </div>
   );
