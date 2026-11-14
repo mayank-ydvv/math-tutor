@@ -1,0 +1,100 @@
+"""POST /ask → text/event-stream of tool calls (spec §7)."""
+
+import base64
+import binascii
+import json
+from collections.abc import AsyncIterator
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+
+from app.agent.orchestrator import run_agent
+from app.agent.prompt import PromptLine
+from app.deps import Providers, get_providers
+from app.logs import log_event, timed
+from app.providers import ProviderError, ProviderNotConfiguredError
+
+router = APIRouter()
+
+MAX_SNAPSHOT_B64 = 4_000_000  # a 1600 px WebP is far smaller; this only stops abuse
+
+
+class LineIn(BaseModel):
+    id: str = Field(min_length=1, max_length=16)
+    latex: str = Field(max_length=2000)
+    bbox: tuple[int, int, int, int] | None = None
+
+
+class AskRequest(BaseModel):
+    sessionId: str = Field(min_length=1, max_length=64)
+    pageId: str = Field(min_length=1, max_length=64)
+    transcript: str = Field(min_length=1, max_length=2000)
+    recentTranscript: list[str] = Field(default_factory=list, max_length=5)
+    snapshot: str = Field(default="", max_length=MAX_SNAPSHOT_B64)
+    lines: list[LineIn] = Field(default_factory=list, max_length=400)
+    # Until sessions live in Supabase (Phase 6) the client sends these settings.
+    roastLevel: int = Field(default=0, ge=0, le=3)
+    examMode: bool = False
+
+
+def decode_snapshot(snapshot: str) -> bytes | None:
+    if not snapshot:
+        return None
+    data = snapshot.split(",", 1)[1] if snapshot.startswith("data:") else snapshot
+    try:
+        return base64.b64decode(data, validate=True)
+    except (binascii.Error, ValueError) as e:
+        raise HTTPException(422, "snapshot is not valid base64") from e
+
+
+def sse(event: dict[str, Any]) -> str:
+    return f"data: {json.dumps(event, separators=(',', ':'))}\n\n"
+
+
+async def ask_events(
+    req: AskRequest, providers: Providers, snapshot: bytes | None
+) -> AsyncIterator[str]:
+    try:
+        lines = [PromptLine(ln.id, ln.latex) for ln in req.lines]
+        if not lines and snapshot:
+            # No cached OCR for this page yet: read the snapshot (the whole page) now.
+            with timed("ask_ocr", page=req.pageId) as extra:
+                ocr = await providers.ocr.read_lines(snapshot, (0, 0, 1000, 1000))
+                extra["lines"] = len(ocr)
+            found = [
+                {"id": f"L{i}", "latex": ln.latex, "bbox": list(ln.bbox)}
+                for i, ln in enumerate(ocr, start=1)
+            ]
+            lines = [PromptLine(f["id"], f["latex"]) for f in found]  # type: ignore[arg-type]
+            yield sse({"type": "lines", "lines": found})
+
+        with timed("ask_agent", page=req.pageId):
+            async for call in run_agent(
+                providers.llm,
+                model=providers.settings.agent_model_name(),
+                transcript=req.transcript,
+                recent=req.recentTranscript,
+                lines=lines,
+                snapshot_webp=snapshot,
+                roast_level=req.roastLevel,
+                exam_mode=req.examMode,
+            ):
+                yield sse(call.model_dump(exclude_none=True))
+    except (ProviderError, ProviderNotConfiguredError) as e:
+        log_event("ask_failed", error=str(e))
+        yield sse({"type": "error", "message": str(e)})
+    yield sse({"type": "done"})
+
+
+@router.post("/ask")
+async def ask(
+    req: AskRequest, providers: Annotated[Providers, Depends(get_providers)]
+) -> StreamingResponse:
+    snapshot = decode_snapshot(req.snapshot)
+    return StreamingResponse(
+        ask_events(req, providers, snapshot),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
