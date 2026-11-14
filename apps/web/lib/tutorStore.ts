@@ -8,6 +8,10 @@ import { createStore } from "./store";
 export type TutorMark =
   | { id: string; kind: "highlight"; pageId: string; bbox: BBox }
   | { id: string; kind: "mistake"; pageId: string; bbox: BBox; lineId: string; note: string }
+  /** A line written by the tutor below `anchor`, in the student's pen colour. */
+  | { id: string; kind: "handwriting"; pageId: string; bbox: BBox; latex: string; color: string; anchor: string }
+  /** A plot of y = expr (function-plot syntax) beside `anchor`. */
+  | { id: string; kind: "graph"; pageId: string; bbox: BBox; expr: string; xRange?: [number, number]; anchor: string }
   /** Outline of a region that was just exported or checked (debug + region tool feedback). */
   | { id: string; kind: "region"; pageId: string; bbox: BBox };
 

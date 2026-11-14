@@ -6,7 +6,7 @@ import { speak } from "@/lib/audio/tts";
 import { conversation } from "@/lib/conversation";
 import { mergeLines, pageLines } from "@/lib/lines";
 import { tutorMarks } from "@/lib/tutorStore";
-import { applyCheckResult, clearHighlights, renderToolCall } from "./render";
+import { applyCheckResult, clearHighlights, placeGraph, renderToolCall } from "./render";
 
 describe("renderToolCall", () => {
   beforeEach(() => {
@@ -106,6 +106,41 @@ describe("applyCheckResult", () => {
   it("ignores a mistake on an unknown line", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(renderToolCall({ tool: "mark_mistake", lineId: "L9", note: "x" }, { pageId: "p1" })).toBe(false);
+    warn.mockRestore();
+  });
+});
+
+describe("write_handwriting and draw_graph", () => {
+  beforeEach(() => {
+    pageLines.set(new Map());
+    tutorMarks.set(new Map());
+    mergeLines("p1", [{ id: "L3", latex: "2x=4", bbox: [100, 300, 400, 340] }]);
+  });
+
+  it("writes below the line in the pen colour and stacks further lines", () => {
+    const ctx = { pageId: "p1", penColor: "#4465e9" };
+    renderToolCall({ tool: "write_handwriting", afterLineId: "L3", latex: "x = 2" }, ctx);
+    renderToolCall({ tool: "write_handwriting", afterLineId: "L3", latex: "\\therefore x = 2" }, ctx);
+    const [a, b] = [...tutorMarks.get().values()];
+    expect(a).toMatchObject({ kind: "handwriting", color: "#4465e9", anchor: "L3" });
+    if (a?.kind !== "handwriting" || b?.kind !== "handwriting") throw new Error("expected handwriting");
+    expect(a.bbox[0]).toBe(100);
+    expect(a.bbox[1]).toBeGreaterThan(340);
+    expect(b.bbox[1]).toBeGreaterThan(a.bbox[3]);
+  });
+
+  it("places a graph beside the line when it fits, else below", () => {
+    expect(placeGraph([100, 300, 400, 340])[0]).toBe(416);
+    const below = placeGraph([100, 300, 900, 340]);
+    expect(below[1]).toBeGreaterThan(340);
+    expect(below[2]).toBeLessThanOrEqual(1000);
+  });
+
+  it("draws a graph mark and drops unknown anchors", () => {
+    expect(renderToolCall({ tool: "draw_graph", expr: "x^2", nearLineId: "L3", xRange: [-3, 3] }, { pageId: "p1" })).toBe(true);
+    expect([...tutorMarks.get().values()][0]).toMatchObject({ kind: "graph", expr: "x^2", xRange: [-3, 3] });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(renderToolCall({ tool: "draw_graph", expr: "x", nearLineId: "L9" }, { pageId: "p1" })).toBe(false);
     warn.mockRestore();
   });
 });
