@@ -15,6 +15,7 @@
   "dependencies": {
     "@fontsource/kalam": "5.3.0",
     "@ricky0123/vad-web": "0.0.31",
+    "@supabase/supabase-js": "2.119.0",
     "function-plot": "1.26.0",
     "mathjax-full": "3.2.2",
     "mathlive": "0.111.4",
