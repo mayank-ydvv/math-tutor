@@ -56,3 +56,26 @@ Choices the spec left open, and the reason for each. Newest at the bottom of eac
 - **Each utterance is capped at 60 s** server-side, and anything under 250 ms is ignored. Audio is never written to disk.
 - **TTS is browser `speechSynthesis`.** It prefers a local English voice and is cancelled when the mic is pressed (barge-in).
 - **The "current page"** is the page under the viewport centre (binary search), falling back to the nearest one.
+
+## Phase 3 — OCR, line ids, mistake flagging
+
+- **LaTeX parsing: latex2sympy2** (the spec's choice), with each side of `=` parsed separately. Called on a whole equation, latex2sympy2 solves it on its own (`2x+3=7` → `x=2`), which hides the step the student wrote. SymPy's built-in lark parser was tried and rejected: it fails on `2 \cdot 3x` and `\frac{d}{dx}`, and is ambiguous on `\sin^2 x`.
+- **latex2sympy2 workaround:** one of its code paths overwrites its module-global `var` dict with a Symbol, which breaks every later parse. We reset it before each parse; a regression test covers this.
+- **Python is pinned to 3.11.** latex2sympy2 pins `antlr4-python3-runtime==4.7.2`, which imports `typing.io`, removed in 3.12. Revisit if a maintained fork drops the pin.
+- **Verification rules** (`app/math/verify.py`):
+  - Expressions: `simplify(prev − curr) == 0`, then numeric sampling at 5 points. Sampling only decides when ≥ 2 points evaluate.
+  - Equations: compare `solveset` over ℂ when both have one shared variable and finite solution sets; otherwise the step is fine if the two equations differ by a constant factor.
+  - A line starting with `=` continues the previous line's last expression. A chain `a = b = c` checks each link.
+  - Flags happen only on a definite mismatch. Unparseable lines, text, inequalities, different variables, and "equation followed by bare expression" are all `unknown`, so never flagged.
+  - A two-sided line after an expression is never treated as an identity: it may be a new equation to solve.
+- **Predecessor** = the line directly above in reading order (binary search), and only if it sits ≤ 120 page units above. Anything further away counts as a new problem.
+- **Re-check scope:** new lines, the line below each new line, and, when a line is erased, the remaining lines in that region. Still O(k).
+- **Step checks run in a pool of 2 persistent `spawn` worker processes** with a 2 s per-check timeout. On timeout the worker is killed and replaced, and the step counts as `unknown`. Worker startup (importing SymPy) doesn't count against the timeout, and workers warm up at boot. `CHECK_WORKERS=0` checks inline (tests only).
+- **Line ids:** `L1, L2, …` per page, never reused. A cached line matches new OCR when the hash is equal *and* the boxes overlap by at least half the shorter line height. So the same text written in two places is two lines, and the same text re-OCR'd with a jittery box keeps its id.
+- **`line_hash` = sha1 of the normalized LaTeX:** whitespace, `\left/\right`, spacing commands and `$` stripped; `\cdot`, `\times` and `*` unified; `\dfrac` → `\frac`; trailing punctuation dropped. The schema's `unique (page_id, line_hash)` can't hold when the same text appears twice on a page; the Phase 6 migration will relax it to `(page_id, id)`.
+- **The cache is in memory for now** (LRU over pages, 5,000 lines). Persisting to `ocr_lines` comes with Supabase in Phase 6.
+- **`/check` adds `removed`** (erased or rewritten line ids) **and `cleared`** (previously flagged lines that are now fine) to the response. Both are additive.
+- **Notes come from the gate model** (`gemini-3.5-flash-lite`), which is fast, and are capped at 80 chars. If the LLM fails, the note is a fixed sentence. Roast lines arrive in Phase 4.
+- **Client:** one check per page at a time. A failed check (offline, provider down) keeps its region so the next pause retries it. Erased strokes mark their remembered bbox dirty; strokes restored from storage are indexed once on mount.
+- **Mistake chime:** a WebAudio two-note chime, off by default; the settings toggle arrives in Phase 4.
+- **Latency vs. the "~3 s" target:** that's 2 s of idle, then OCR and the note in parallel stages. On a slow network the free-tier Gemini round trips can push it past 3 s. Phase 7 measures it.

@@ -37,6 +37,8 @@ Click **Start session** on the home page. On the canvas:
 - **Region** lets you drag a box to export that area as WebP. A preview opens with a download link.
 - **Tutor** shows or hides the tutor's layer. Student ink is never changed.
 
+Write your working. When you pause for 2 seconds, the changed area is read and each new step is checked with SymPy. A wrong step gets a red circle and a short note.
+
 Hold the blue mic button (bottom right) and ask a question. Release to send. The tutor speaks a hint and highlights the line it means.
 
 Add `?debug=1` to a session URL to log per-stage latency in the console and to outline the region that each pen pause would send for checking.
@@ -53,7 +55,7 @@ Add `?debug=1` to a session URL to log per-stage latency in the console and to o
 | 0 | Scaffold: monorepo, web, API, CI, schema | done |
 | 1 | Canvas, PDF import, paper mode, coordinates | done |
 | 2 | Push-to-talk loop | built; live test needs API keys |
-| 3 | OCR, line ids, mistake flagging | |
+| 3 | OCR, line ids, mistake flagging | built; live test needs API keys |
 | 4 | Handwriting, graphs, roast mode | |
 | 5 | Always-on listening | |
 | 6 | Cross-device sync | |
