@@ -85,3 +85,44 @@ h2 { font-size: 1.25rem; margin: 32px 0 8px; }
 .tutor-highlight { background: rgba(255, 214, 0, 0.28); box-shadow: 0 0 0 calc(2px / var(--tl-zoom, 1)) rgba(230, 170, 0, 0.6); }
 .tutor-region { border: calc(2px / var(--tl-zoom, 1)) dashed #2f5bd3; background: rgba(47, 91, 211, 0.06); }
 
+/* ---------- Session / canvas ---------- */
+.canvas-root { position: fixed; inset: 0; }
+.canvas-loading { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; color: var(--ink-soft); }
+
+.session-toolbar {
+  display: flex; gap: 4px; padding: 4px; margin-top: 8px; pointer-events: all;
+  background: #ffffff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 4px 16px rgba(0, 0, 0, 0.06);
+  overflow-x: auto; max-width: calc(100vw - 32px);
+}
+.session-toolbar button {
+  font: inherit; font-size: 0.8125rem; font-weight: 600; color: #1d2433; background: transparent;
+  border: 0; border-radius: 8px; padding: 8px 12px; min-height: 36px; cursor: pointer; white-space: nowrap;
+}
+.session-toolbar button:hover:not(:disabled) { background: #eef1f6; }
+.session-toolbar button[aria-pressed="true"] { background: #2f5bd3; color: #ffffff; }
+.session-toolbar button:disabled { opacity: 0.45; cursor: default; }
+.session-toolbar button:focus-visible { outline: 2px solid #2f5bd3; outline-offset: 1px; }
+
+.region-select { position: absolute; inset: 0; cursor: crosshair; touch-action: none; pointer-events: all; }
+.region-select-box { position: absolute; border: 2px dashed #2f5bd3; background: rgba(47, 91, 211, 0.08); border-radius: 4px; }
+.region-select-hint {
+  position: absolute; left: 50%; top: 64px; transform: translateX(-50%); margin: 0; padding: 6px 12px;
+  background: #1d2433; color: #ffffff; border-radius: 999px; font-size: 0.8125rem; white-space: nowrap;
+}
+
+.export-preview, .busy-toast { position: fixed; z-index: 500; color: #1d2433; background: #ffffff; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18); }
+.export-preview { right: 16px; top: 64px; width: min(360px, calc(100vw - 32px)); padding: 12px; border-radius: 12px; }
+.export-preview img { display: block; width: 100%; height: auto; max-height: 40vh; object-fit: contain; background: #f4f5f7; border-radius: 6px; }
+.export-preview p { font-size: 0.8125rem; color: #5b6475; margin: 8px 0; }
+.busy-toast { left: 50%; bottom: 88px; transform: translateX(-50%); margin: 0; padding: 8px 16px; border-radius: 999px; font-size: 0.875rem; }
+
+.sheet-backdrop { position: fixed; inset: 0; z-index: 600; background: rgba(13, 16, 32, 0.55); display: grid; place-items: center; padding: 16px; }
+.sheet { background: #ffffff; color: #1d2433; border-radius: 16px; padding: 16px; width: min(720px, 100%); }
+.sheet-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.sheet-actions .btn-ghost { color: #1d2433; border-color: #dfe6ef; padding: 8px 16px; min-height: 40px; font-size: 0.875rem; }
+.webcam { width: 100%; border-radius: 10px; background: #000; margin-bottom: 12px; aspect-ratio: 4 / 3; object-fit: cover; }
+@media (max-width: 600px) {
+  /* tldraw's page menu sits top-left; keep the toolbar inside the screen and let it scroll. */
+  .session-toolbar { max-width: calc(100vw - 150px); }
+  .session-toolbar button { padding: 8px 10px; }
+}

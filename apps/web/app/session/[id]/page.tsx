@@ -1,17 +1,12 @@
-import Link from "next/link";
+import { SessionView } from "@/components/Canvas/SessionView";
 
-export default async function SessionPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  return (
-    <main className="paper">
-      <div className="shell">
-        <h1>Session</h1>
-        <p className="lede">The notebook canvas arrives in Phase 1.</p>
-        <p className="status">Session id: {id}</p>
-        <p>
-          <Link href="/">Back home</Link>
-        </p>
-      </div>
-    </main>
-  );
+export default async function SessionPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ debug?: string }>;
+}) {
+  const [{ id }, { debug }] = await Promise.all([params, searchParams]);
+  return <SessionView sessionId={id} debug={debug === "1"} />;
 }
