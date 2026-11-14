@@ -38,3 +38,21 @@ Choices the spec left open, and the reason for each. Newest at the bottom of eac
 - **Local persistence uses tldraw's `persistenceKey`** (IndexedDB, per session id) until Supabase sync lands in Phase 6.
 - **`?debug=1`** outlines each pen-idle region and exposes `window.__tutor` for manual testing.
 - **tldraw license:** the SDK runs without a key on localhost, but on a real HTTPS domain it stops rendering after 5 s without one. `NEXT_PUBLIC_TLDRAW_LICENSE_KEY` is read automatically. A hobby license is free (with watermark); a trial lasts 100 days.
+
+## Phase 2 — Push-to-talk loop
+
+- **Gemini through the Interactions API** (`POST /v1beta/interactions?alt=sse`), not `generateContent`. Google recommends it for new work (GA June 2026); `generateContent` still works. Requests are stateless (`store: false`). Calls go over plain REST with `httpx`, no SDK, which keeps dependencies small.
+- **Default models** (checked against Google's model list, Nov 2026): agent and OCR use `gemini-3.8-flash`, the gate uses `gemini-3.5-flash-lite`. Both are stable and have a free tier. Override with `AGENT_MODEL` / `GATE_MODEL` / `OCR_MODEL`.
+- **No `temperature: 0`.** Gemini 3.6+ ignores custom temperature, so the gate's determinism comes from a strict JSON `response_format` plus `thinking_level: "minimal"`.
+- **`tool_choice: "any"`** makes the agent answer only through tools. If it still replies with plain text, that text becomes a `speak` call.
+- **Tool calls stream:** `step.start` (function_call) → `arguments_delta` fragments → `step.stop`. Each call is validated and sent the moment its step stops.
+- **Groq Whisper `whisper-large-v3-turbo`** gets one WAV upload per utterance, with a short math vocabulary prompt. Groq has no streaming, so there are no `partial` messages with Groq. The client already accepts them for Deepgram later.
+- **`speech_end` takes an optional `mode`** (`"ptt"` | `"auto"`, default `"auto"`). This is additive. In push-to-talk mode the student is clearly addressing the tutor, so the gate always says yes. `"auto"` waits for the intent gate (Phase 5).
+- **`{"type":"cancel"}` on WS /audio** drops a half-sent utterance (additive).
+- **`/ask` OCRs the snapshot when the client sends no lines** and sends them first as a `{"type":"lines"}` event (additive). Without this the agent would have no line ids to highlight before Phase 3's pen-idle checks. The snapshot is always the whole current page, so OCR boxes map straight to page coords.
+- **`/ask` also takes optional `roastLevel` and `examMode`** until session settings live in Supabase (Phase 6).
+- **Provider failures stream as `{"type":"error","message":...}` then `done`** instead of breaking the stream.
+- **Mic:** opened on the first press (that press is the gesture iOS needs) and then kept open. Frames go out only while the button is held. An AudioWorklet batches about 100 ms; a box-filter downsampler produces 16 kHz Int16.
+- **Each utterance is capped at 60 s** server-side, and anything under 250 ms is ignored. Audio is never written to disk.
+- **TTS is browser `speechSynthesis`.** It prefers a local English voice and is cancelled when the mic is pressed (barge-in).
+- **The "current page"** is the page under the viewport centre (binary search), falling back to the nearest one.

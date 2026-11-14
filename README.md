@@ -15,7 +15,7 @@ Design rules, data model and API contracts are in the build spec. Choices the sp
 1. Install Node 22+, pnpm 10+ and [uv](https://docs.astral.sh/uv/).
 2. `pnpm install`
 3. `cd services/api && uv sync && cd ../..`
-4. `cp .env.example .env`, then fill in keys as phases need them (none are needed for Phase 0).
+4. `cp .env.example .env`, then add a free `GEMINI_API_KEY` ([AI Studio](https://aistudio.google.com/apikey)) and `GROQ_API_KEY` ([Groq console](https://console.groq.com/keys)).
 5. `pnpm dev`: web on http://localhost:3000, API on http://localhost:8000.
 6. Check: `curl localhost:8000/health` returns `{"ok":true}`, and the home page shows "Tutor server online".
 
@@ -37,7 +37,9 @@ Click **Start session** on the home page. On the canvas:
 - **Region** lets you drag a box to export that area as WebP. A preview opens with a download link.
 - **Tutor** shows or hides the tutor's layer. Student ink is never changed.
 
-Add `?debug=1` to a session URL to outline the region that each pen pause would send for checking.
+Hold the blue mic button (bottom right) and ask a question. Release to send. The tutor speaks a hint and highlights the line it means.
+
+Add `?debug=1` to a session URL to log per-stage latency in the console and to outline the region that each pen pause would send for checking.
 
 ## Deploy
 
@@ -50,7 +52,7 @@ Add `?debug=1` to a session URL to outline the region that each pen pause would 
 |---|---|---|
 | 0 | Scaffold: monorepo, web, API, CI, schema | done |
 | 1 | Canvas, PDF import, paper mode, coordinates | done |
-| 2 | Push-to-talk loop | next |
+| 2 | Push-to-talk loop | built; live test needs API keys |
 | 3 | OCR, line ids, mistake flagging | |
 | 4 | Handwriting, graphs, roast mode | |
 | 5 | Always-on listening | |
