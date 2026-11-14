@@ -54,8 +54,15 @@ export class AudioSocket {
     else void this.connect().then((s) => s.send(pcm16));
   }
 
-  speechEnd(mode: SpeechMode): void {
-    void this.connect().then((s) => s.send(JSON.stringify({ type: "speech_end", mode })));
+  speechEnd(mode: SpeechMode, extra: { requireWakeWord?: boolean } = {}): void {
+    void this.connect().then((s) => s.send(JSON.stringify({ type: "speech_end", mode, ...extra })));
+  }
+
+  /** Send a whole utterance (from the VAD) in ~100 ms frames, then end it. O(samples). */
+  sendUtterance(pcm16: Int16Array<ArrayBuffer>, mode: SpeechMode, extra: { requireWakeWord?: boolean } = {}): void {
+    const FRAME = 1600;
+    for (let i = 0; i < pcm16.length; i += FRAME) this.sendFrame(pcm16.slice(i, i + FRAME));
+    this.speechEnd(mode, extra);
   }
 
   cancel(): void {

@@ -40,6 +40,28 @@ export function SettingsForm() {
       </fieldset>
 
       <fieldset>
+        <legend>Listening</legend>
+        <label className="switch">
+          <input
+            type="checkbox"
+            checked={s.requireWakeWord}
+            onChange={(e) => updateSettings({ requireWakeWord: e.target.checked })}
+          />
+          <span>
+            <strong>Only answer “hey tutor”</strong>
+            <small>For noisy rooms: the tutor ignores anything that doesn’t start with “hey tutor”.</small>
+          </span>
+        </label>
+        <label className="switch">
+          <input type="checkbox" checked={s.headphones} onChange={(e) => updateSettings({ headphones: e.target.checked })} />
+          <span>
+            <strong>I’m using headphones</strong>
+            <small>Talking over the tutor interrupts it. Leave off with speakers, so it can’t hear itself.</small>
+          </span>
+        </label>
+      </fieldset>
+
+      <fieldset>
         <legend>Practice</legend>
         <label className="switch">
           <input type="checkbox" checked={s.examMode} onChange={(e) => updateSettings({ examMode: e.target.checked })} />

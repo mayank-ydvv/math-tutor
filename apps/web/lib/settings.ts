@@ -8,6 +8,10 @@ const Settings = z.object({
   examMode: z.boolean().default(false),
   /** The one sound the tutor makes unasked. */
   chime: z.boolean().default(false),
+  /** Always-on: only answer sentences that start with "hey tutor" (noisy rooms). */
+  requireWakeWord: z.boolean().default(false),
+  /** Headphones: the mic can't hear the tutor, so talking over it interrupts it (barge-in). */
+  headphones: z.boolean().default(false),
 });
 export type TutorSettings = z.infer<typeof Settings>;
 

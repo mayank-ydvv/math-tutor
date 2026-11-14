@@ -47,6 +47,7 @@ export const AudioMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("partial"), text: z.string() }),
   z.object({ type: z.literal("final"), text: z.string() }),
   z.object({ type: z.literal("gate"), ask: z.boolean() }),
+  z.object({ type: z.literal("command"), name: z.literal("stop") }),
   z.object({ type: z.literal("error"), message: z.string() }),
 ]);
 export type AudioMessage = z.infer<typeof AudioMessage>;
