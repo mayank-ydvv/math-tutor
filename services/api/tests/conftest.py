@@ -3,7 +3,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import Settings
+from app.config import Settings, get_settings
 from app.deps import Providers
 from app.main import app
 from app.providers.llm import FakeLLM
@@ -24,6 +24,8 @@ def client(fakes: Providers, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestCl
     # Startup builds real providers from env; force fakes so no test touches the network.
     for k in ("STT_PROVIDER", "LLM_PROVIDER", "OCR_PROVIDER"):
         monkeypatch.setenv(k, "fake")
+    monkeypatch.setenv("CHECK_WORKERS", "0")
+    get_settings.cache_clear()
     with TestClient(app) as c:
         app.state.providers = fakes
         yield c

@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.deps import build_providers
 from app.logs import configure_logging, log_event
-from app.routes import ask, audio
+from app.routes import ask, audio, check
 
 
 @asynccontextmanager
@@ -22,7 +22,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         timeout=httpx.Timeout(30.0, connect=5.0),
         limits=httpx.Limits(max_connections=50, max_keepalive_connections=20),
     ) as http:
-        app.state.providers = build_providers(settings, http)
+        providers = build_providers(settings, http)
+        app.state.providers = providers
         log_event(
             "startup",
             stt=settings.stt_provider,
@@ -30,7 +31,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             ocr=settings.ocr_provider,
             agent_model=settings.agent_model_name(),
         )
-        yield
+        try:
+            yield
+        finally:
+            app.state.providers.checker.close()
 
 
 def create_app() -> FastAPI:
@@ -49,6 +53,7 @@ def create_app() -> FastAPI:
 
     app.include_router(ask.router)
     app.include_router(audio.router)
+    app.include_router(check.router)
     return app
 
 

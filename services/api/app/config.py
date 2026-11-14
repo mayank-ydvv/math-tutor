@@ -40,6 +40,10 @@ class Settings(BaseSettings):
 
     tts_provider: Literal["browser", "openai", "elevenlabs"] = "browser"
 
+    # SymPy step checks run in this many worker processes (0 = inline, for tests).
+    check_workers: int = 2
+    check_timeout_s: float = 2.0
+
     # Defaults per provider when GATE_MODEL / AGENT_MODEL / OCR_MODEL are empty.
     # Gemini ids checked against https://aistudio.google.com/docs/models (Nov 2026).
     def agent_model_name(self) -> str:
