@@ -78,3 +78,10 @@ h2 { font-size: 1.25rem; margin: 32px 0 8px; }
   .paper { padding-left: 16px; background-image: repeating-linear-gradient(to bottom, transparent 0 31px, var(--rule) 31px 32px); }
   .features li { flex-direction: column; gap: 0; margin-bottom: 8px; }
 }
+
+/* ---------- Tutor layer (inside tldraw's world-space HTML layer) ---------- */
+.tutor-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 10000; }
+.tutor-mark { position: absolute; border-radius: calc(6px / var(--tl-zoom, 1)); }
+.tutor-highlight { background: rgba(255, 214, 0, 0.28); box-shadow: 0 0 0 calc(2px / var(--tl-zoom, 1)) rgba(230, 170, 0, 0.6); }
+.tutor-region { border: calc(2px / var(--tl-zoom, 1)) dashed #2f5bd3; background: rgba(47, 91, 211, 0.06); }
+
