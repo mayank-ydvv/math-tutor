@@ -41,6 +41,10 @@ Write your working. When you pause for 2 seconds, the changed area is read and e
 
 Hold the blue mic button (bottom right) and ask a question. Release to send. The tutor speaks a hint and highlights the line it means.
 
+Say "finish this for me" and the tutor writes the next line under your last one, in your pen colour. Say "graph it" and a plot appears beside the line. In **Settings** you can turn on roast mode (0–3), exam-practice mode (hints only) and a mistake chime.
+
+To use your own handwriting font (e.g. made with [Calligraphr](https://www.calligraphr.com)), put the `.woff2` in `apps/web/public/fonts/` and set `NEXT_PUBLIC_HANDWRITING_FONT_URL=/fonts/yourfont.woff2`.
+
 Add `?debug=1` to a session URL to log per-stage latency in the console and to outline the region that each pen pause would send for checking.
 
 ## Deploy
@@ -56,7 +60,7 @@ Add `?debug=1` to a session URL to log per-stage latency in the console and to o
 | 1 | Canvas, PDF import, paper mode, coordinates | done |
 | 2 | Push-to-talk loop | built; live test needs API keys |
 | 3 | OCR, line ids, mistake flagging | built; live test needs API keys |
-| 4 | Handwriting, graphs, roast mode | |
+| 4 | Handwriting, graphs, roast mode | built; live test needs API keys |
 | 5 | Always-on listening | |
 | 6 | Cross-device sync | |
 | 7 | Hardening | |

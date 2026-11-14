@@ -79,3 +79,24 @@ Choices the spec left open, and the reason for each. Newest at the bottom of eac
 - **Client:** one check per page at a time. A failed check (offline, provider down) keeps its region so the next pause retries it. Erased strokes mark their remembered bbox dirty; strokes restored from storage are indexed once on mount.
 - **Mistake chime:** a WebAudio two-note chime, off by default; the settings toggle arrives in Phase 4.
 - **Latency vs. the "~3 s" target:** that's 2 s of idle, then OCR and the note in parallel stages. On a slow network the free-tier Gemini round trips can push it past 3 s. Phase 7 measures it.
+
+## Phase 4 — Handwriting, graphs, roast
+
+- **Handwriting font:** Kalam (OFL, via `@fontsource/kalam`, about 0.74 MB) stands in until you make your Calligraphr font. Put yours in `apps/web/public/fonts/` and set `NEXT_PUBLIC_HANDWRITING_FONT_URL`; it becomes the first choice in `--hand-font`. Caveat was rejected because it is over the 1 MB dependency limit.
+- **Which renderer:** a line with no `\`, `^`, `_`, `{` or `}` is written with the font, as SVG `<text>` with per-glyph `rotate` and `dy`. Anything with TeX goes through MathJax paths, with one rotation and shift for the whole group. If MathJax can't parse it, the line falls back to the font with the TeX characters stripped.
+- **Jitter** comes from a seeded PRNG (FNV-1a + mulberry32) keyed by the mark id, so every device draws the same jitter. Limits: ±2° rotation, and ±1.5 px absolute baseline shift. `dy` is relative in SVG, so it is stored as differences.
+- **MathJax 3 (`mathjax-full`), not 4.** MathJax 4's SVG fonts are loaded at runtime from a URL, which is fragile in a bundled app; v3 bundles its TeX fonts. It loads on first use (dynamic import) with only the `base`, `ams` and `newcommand` packages, so no `\href` or HTML extensions. Output uses `fontCache: "none"` (inline paths).
+- **Known gap:** MathJax glyphs still look typeset. A per-stroke "wobble" filter or neural stroke synthesis is a stretch goal (report §6).
+- **Reveal:** a CSS `clip-path` animation, 300–600 ms depending on length. It is turned off under `prefers-reduced-motion`.
+- **Handwriting placement:** directly below the anchor line, left-aligned, same height, with a gap of 0.35 × line height. Further lines on the same anchor stack below. Colour is the student's current tldraw pen colour; white maps to black.
+- **Graphs:** function-plot (`polyline`, zoom off), with a default x range of [-5, 5]. A graph is 360 page units wide with a 4:3 shape on the page, placed right of the line if it fits, otherwise below. It is drawn in world units, so it scales with the page.
+- **Graph expressions are normalized and allowlisted on the server** (`app/agent/graph.py`):
+  - `y =` and `f(x) =` are stripped; `ln` → `log`, `pi` → `PI`, `e` → `E`.
+  - Implicit multiplication becomes explicit.
+  - Only `x`, `PI`, `E` and 15 Math functions are allowed; anything else drops the call.
+- **Roast:** the note call returns `{note, silly, roast}`.
+  - A roast is kept only when roast level > 0 *and* `silly` is true (careless slips only, never genuinely hard steps).
+  - It is clamped to 160 chars, then passed through the blocklist (`app/agent/safety.py`).
+  - Blocked roasts are dropped and the plain note stays. In `/ask`, any `speak` or `mark_mistake` text that matches the blocklist is replaced with a neutral line, whatever the roast level.
+- **A roast is spoken unprompted** when it comes with a pen-idle mistake. This is the one exception to "speak only when addressed", and it applies only because roast mode is opt-in.
+- **Settings** (roast level, exam-practice mode, chime) live in `localStorage` for now, are sent with `/ask` (`roastLevel`, `examMode`) and `/check` (`roastLevel`), and move to the `sessions` row in Phase 6. Exam mode removes `write_handwriting` from the agent's tools and adds a "hints only" rule to its prompt.
