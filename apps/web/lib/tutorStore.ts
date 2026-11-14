@@ -1,0 +1,34 @@
+import type { BBox } from "./coords";
+import { createStore } from "./store";
+
+/**
+ * Marks the tutor draws on its own layer (never on student ink). Positions are page coords.
+ * Later phases add mistake / handwriting / graph marks.
+ */
+export type TutorMark =
+  | { id: string; kind: "highlight"; pageId: string; bbox: BBox }
+  /** Outline of a region that was just exported or checked (debug + region tool feedback). */
+  | { id: string; kind: "region"; pageId: string; bbox: BBox };
+
+/** id → mark. Updates replace the Map (O(A)), but they are rare: one per tool call. */
+export const tutorMarks = createStore<ReadonlyMap<string, TutorMark>>(new Map());
+export const tutorLayerVisible = createStore(true);
+
+export function putMark(mark: TutorMark): void {
+  tutorMarks.set((prev) => new Map(prev).set(mark.id, mark));
+}
+
+export function removeMark(id: string): void {
+  tutorMarks.set((prev) => {
+    if (!prev.has(id)) return prev;
+    const next = new Map(prev);
+    next.delete(id);
+    return next;
+  });
+}
+
+/** Show a mark for `ms`, then remove it. */
+export function flashMark(mark: TutorMark, ms = 2500): void {
+  putMark(mark);
+  setTimeout(() => removeMark(mark.id), ms);
+}
