@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Downsampler } from "./pcm";
+import { Downsampler, floatTo16 } from "./pcm";
 
 describe("Downsampler", () => {
   it("produces 1/3 of the samples from 48 kHz, across chunk boundaries", () => {
@@ -23,5 +23,11 @@ describe("Downsampler", () => {
   it("clamps out-of-range input", () => {
     const d = new Downsampler(16_000);
     expect([...d.push(Float32Array.from([2, -2]))]).toEqual([32767, -32768]);
+  });
+});
+
+describe("floatTo16", () => {
+  it("scales and clamps", () => {
+    expect([...floatTo16(Float32Array.from([0, 1, -1, 0.5, 3]))]).toEqual([0, 32767, -32768, 16383, 32767]);
   });
 });

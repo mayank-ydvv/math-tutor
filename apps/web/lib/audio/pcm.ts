@@ -36,3 +36,13 @@ export class Downsampler {
     return out.subarray(0, n);
   }
 }
+
+/** Float samples in [-1, 1] → 16-bit PCM. O(n). */
+export function floatTo16(input: Float32Array): Int16Array<ArrayBuffer> {
+  const out = new Int16Array(input.length);
+  for (let i = 0; i < input.length; i++) {
+    const v = Math.max(-1, Math.min(1, input[i]!));
+    out[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+  }
+  return out;
+}
