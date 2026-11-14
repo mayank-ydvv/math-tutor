@@ -28,3 +28,6 @@ __pycache__/
 # playwright
 test-results/
 playwright-report/
+
+# VAD runtime assets, copied from node_modules by scripts/copy-vad-assets.mjs
+apps/web/public/vad/
