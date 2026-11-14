@@ -8,7 +8,7 @@ import {
 } from "tldraw";
 import type { Rect } from "@/lib/coords";
 import { MAX_EDGE, WEBP_QUALITY, encodeWebp, type EncodedImage } from "@/lib/image";
-import { A4_ASPECT, PAGE_WIDTH, nextPageRect, type NotebookPage, type PageKind } from "@/lib/pages";
+import { A4_ASPECT, PAGE_WIDTH, nextPageRect, pageAt, type NotebookPage, type PageKind } from "@/lib/pages";
 import { createStore } from "@/lib/store";
 
 /** Sorted (top to bottom) notebook pages of the open session. */
@@ -165,4 +165,18 @@ export function dropUntouchedStarterPage(editor: Editor): void {
     { history: "ignore", ignoreShapeLock: true },
   );
   notebookPages.set([]);
+}
+
+/** The page under the middle of the viewport (O(log P)), else the nearest one. */
+export function currentPage(editor: Editor): NotebookPage | null {
+  const pages = notebookPages.get();
+  if (pages.length === 0) return null;
+  const c = editor.getViewportPageBounds().center;
+  const hit = pageAt(pages, pages[0]!.rect.x + 1, c.y);
+  if (hit) return hit;
+  // In a gap or past the ends (rare): pick the nearest page vertically, O(P).
+  return pages.reduce((best, p) => {
+    const d = (q: NotebookPage) => Math.min(Math.abs(c.y - q.rect.y), Math.abs(c.y - (q.rect.y + q.rect.h)));
+    return d(p) < d(best) ? p : best;
+  });
 }

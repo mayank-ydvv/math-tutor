@@ -126,3 +126,26 @@ h2 { font-size: 1.25rem; margin: 32px 0 8px; }
   .session-toolbar { max-width: calc(100vw - 150px); }
   .session-toolbar button { padding: 8px 10px; }
 }
+
+/* ---------- Voice ---------- */
+.ptt { position: fixed; right: 16px; bottom: max(88px, calc(env(safe-area-inset-bottom) + 72px)); z-index: 400; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.ptt-button {
+  width: 64px; height: 64px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center;
+  background: #2f5bd3; color: #fff; box-shadow: 0 6px 20px rgba(47, 91, 211, 0.35); touch-action: none; user-select: none; -webkit-user-select: none;
+  transition: transform 120ms ease, background 120ms ease;
+}
+.ptt-button:focus-visible { outline: 3px solid #1d2433; outline-offset: 3px; }
+.ptt[data-status="listening"] .ptt-button { background: #d93a2b; transform: scale(1.08); box-shadow: 0 0 0 8px rgba(217, 58, 43, 0.18); }
+.ptt[data-status="thinking"] .ptt-button, .ptt[data-status="transcribing"] .ptt-button { background: #5b6475; }
+.ptt[data-status="speaking"] .ptt-button { background: #2e8b57; }
+.ptt-label { font-size: 0.75rem; font-weight: 600; color: #1d2433; background: rgba(255, 255, 255, 0.92); padding: 2px 8px; border-radius: 999px; }
+.ptt-message { margin: 0; max-width: 260px; font-size: 0.8125rem; color: #fff; background: #d93a2b; padding: 8px 12px; border-radius: 10px; }
+@media (prefers-reduced-motion: reduce) { .ptt-button { transition: none; } }
+
+.tutor-feed {
+  position: fixed; left: 16px; bottom: 88px; z-index: 400; margin: 0; padding: 0; list-style: none;
+  width: min(380px, calc(100vw - 120px)); display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+}
+.tutor-feed li { padding: 8px 12px; border-radius: 12px; font-size: 0.875rem; line-height: 1.35; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08); }
+.tutor-feed li[data-role="student"] { background: #eef1f6; color: #1d2433; align-self: flex-start; }
+.tutor-feed li[data-role="tutor"] { background: #2f5bd3; color: #fff; }

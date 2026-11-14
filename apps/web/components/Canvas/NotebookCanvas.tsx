@@ -3,11 +3,14 @@
 import { useCallback } from "react";
 import { Tldraw, type Editor, type TLComponents } from "tldraw";
 import "tldraw/tldraw.css";
+import { PushToTalk } from "@/components/MicStatus/PushToTalk";
 import { WebcamCapture } from "@/components/PaperMode/WebcamCapture";
+import { TutorFeed } from "@/components/TutorPanel/TutorFeed";
 import { DirtyRegions } from "@/lib/dirtyRegion";
 import { createIdleTrigger } from "@/lib/idle";
 import { renderPdf } from "@/lib/pdf";
 import { useStore } from "@/lib/store";
+import { pageLines } from "@/lib/lines";
 import { flashMark, tutorMarks } from "@/lib/tutorStore";
 import { BusyToast, ExportPreview } from "./ExportPreview";
 import { ensureFirstPage } from "./importers";
@@ -37,7 +40,8 @@ export default function NotebookCanvas({ sessionId, debug }: { sessionId: string
     (editor: Editor) => {
       editorStore.set(editor);
       tutorMarks.set(new Map());
-      if (debug) Object.assign(window, { __tutor: { editor, notebookPages, tutorMarks, renderPdf } });
+      pageLines.set(new Map());
+      if (debug) Object.assign(window, { __tutor: { editor, notebookPages, tutorMarks, pageLines, renderPdf } });
       loadPages(editor);
       void ensureFirstPage(editor, sessionId);
       editor.setCurrentTool("draw");
@@ -72,6 +76,8 @@ export default function NotebookCanvas({ sessionId, debug }: { sessionId: string
       <ExportPreview />
       <BusyToast />
       <WebcamCapture />
+      <TutorFeed />
+      <PushToTalk sessionId={sessionId} />
     </div>
   );
 }
