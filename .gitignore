@@ -1,0 +1,30 @@
+# deps / builds
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# secrets: only the example is committed
+.env
+.env.*
+!.env.example
+
+# os / editors
+.DS_Store
+.vscode/
+.idea/
+
+# playwright
+test-results/
+playwright-report/
