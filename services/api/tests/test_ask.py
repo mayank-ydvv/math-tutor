@@ -82,3 +82,26 @@ def test_rejects_bad_input(client: TestClient) -> None:
 def test_accepts_data_url_snapshot(client: TestClient) -> None:
     out = events(client, body(snapshot=f"data:image/webp;base64,{SNAPSHOT}"))
     assert out[-1] == {"type": "done"}
+
+
+def test_ask_reuses_line_ids_from_check(client: TestClient, fakes: Providers) -> None:
+    # Another device ran /check on this page; this client has no lines yet.
+    fakes.ocr = FakeOCR([OcrLine("2x + 3 = 7", (100, 200, 500, 240))])
+    region = base64.b64encode(b"img").decode()
+    client.post("/check", json={"pageId": "shared", "region": region, "bbox": [0, 0, 1000, 1000]})
+    calls: list[int] = []
+
+    class Counting(FakeOCR):
+        async def read_lines(
+            self, image_webp: bytes, region: tuple[int, int, int, int]
+        ) -> list[OcrLine]:
+            calls.append(1)
+            return []
+
+    fakes.ocr = Counting()
+    assert isinstance(fakes.llm, FakeLLM)
+    fakes.llm.tool_calls = [{"tool": "highlight", "lineId": "L1"}]
+    out = events(client, body(pageId="shared", lines=[]))
+    assert out[0]["lines"] == [{"id": "L1", "latex": "2x + 3 = 7", "bbox": [100, 200, 500, 240]}]
+    assert out[1] == {"tool": "highlight", "lineId": "L1"}
+    assert calls == []  # served from the cache: no OCR

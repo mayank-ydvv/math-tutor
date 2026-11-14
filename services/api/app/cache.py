@@ -100,6 +100,11 @@ class LineCache:
         self._pages.move_to_end(page_id)
         return p
 
+    def known_lines(self, page_id: str) -> list[CachedLine]:
+        """Every cached line of a page, top to bottom, without touching LRU order. O(L)."""
+        p = self._pages.get(page_id)
+        return [] if p is None else [p.by_id[i] for _, _, i in p.order]
+
     def __len__(self) -> int:
         return self._count
 

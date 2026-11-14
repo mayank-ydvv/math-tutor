@@ -58,17 +58,20 @@ async def ask_events(
 ) -> AsyncIterator[str]:
     try:
         lines = [PromptLine(ln.id, ln.latex) for ln in req.lines]
-        if not lines and snapshot:
-            # No cached OCR for this page yet: read the snapshot (the whole page) now.
-            with timed("ask_ocr", page=req.pageId) as extra:
-                ocr = await providers.ocr.read_lines(snapshot, (0, 0, 1000, 1000))
-                extra["lines"] = len(ocr)
-            found = [
-                {"id": f"L{i}", "latex": ln.latex, "bbox": list(ln.bbox)}
-                for i, ln in enumerate(ocr, start=1)
-            ]
-            lines = [PromptLine(f["id"], f["latex"]) for f in found]  # type: ignore[arg-type]
-            yield sse({"type": "lines", "lines": found})
+        if not lines:
+            # The client has no lines for this page (new page, or another device did the
+            # checking). Use the server's line cache, so ids match /check; OCR the page
+            # snapshot only if nothing is cached yet.
+            cached = providers.lines.known_lines(req.pageId)
+            if not cached and snapshot:
+                with timed("ask_ocr", page=req.pageId) as extra:
+                    ocr = await providers.ocr.read_lines(snapshot, (0, 0, 1000, 1000))
+                    extra["lines"] = len(ocr)
+                cached = providers.lines.apply_region(req.pageId, (0, 0, 1000, 1000), ocr).lines
+            if cached:
+                lines = [PromptLine(ln.id, ln.latex) for ln in cached]
+                found = [{"id": ln.id, "latex": ln.latex, "bbox": list(ln.bbox)} for ln in cached]
+                yield sse({"type": "lines", "lines": found})
 
         with timed("ask_agent", page=req.pageId):
             async for call in run_agent(
