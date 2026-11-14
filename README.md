@@ -27,9 +27,21 @@ pnpm lint && pnpm typecheck && pnpm test
 
 This runs ESLint, `tsc` and Vitest for the web app, and ruff, `mypy --strict` and pytest for the API. Tests never call real providers.
 
+## Using the notebook
+
+Click **Start session** on the home page. On the canvas:
+
+- **PDF** imports homework; each page becomes a locked background.
+- **Photo** and **Webcam** add a photo of a paper page (paper mode).
+- **+ Page** adds a blank ruled page.
+- **Region** lets you drag a box to export that area as WebP. A preview opens with a download link.
+- **Tutor** shows or hides the tutor's layer. Student ink is never changed.
+
+Add `?debug=1` to a session URL to outline the region that each pen pause would send for checking.
+
 ## Deploy
 
-- **Web:** Vercel, root directory `apps/web`.
+- **Web:** Vercel, root directory `apps/web`. Set `NEXT_PUBLIC_TLDRAW_LICENSE_KEY`: tldraw stops rendering on a real domain without a license key (a hobby license is free).
 - **API:** `docker build -t math-tutor-api services/api`, then run it on Render or Fly.io with the env vars from `.env.example`. The image listens on `$PORT` (default 8000).
 
 ## Status
@@ -37,8 +49,8 @@ This runs ESLint, `tsc` and Vitest for the web app, and ruff, `mypy --strict` an
 | Phase | What | State |
 |---|---|---|
 | 0 | Scaffold: monorepo, web, API, CI, schema | done |
-| 1 | Canvas, PDF import, paper mode, coordinates | next |
-| 2 | Push-to-talk loop | |
+| 1 | Canvas, PDF import, paper mode, coordinates | done |
+| 2 | Push-to-talk loop | next |
 | 3 | OCR, line ids, mistake flagging | |
 | 4 | Handwriting, graphs, roast mode | |
 | 5 | Always-on listening | |
