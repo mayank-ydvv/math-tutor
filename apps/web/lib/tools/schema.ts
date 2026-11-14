@@ -50,3 +50,12 @@ export const AudioMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("error"), message: z.string() }),
 ]);
 export type AudioMessage = z.infer<typeof AudioMessage>;
+
+/** POST /check response (spec §7, plus `removed` / `cleared`). */
+export const CheckResponse = z.object({
+  lines: z.array(OcrLine),
+  mistakes: z.array(z.object({ lineId: z.string().min(1), note: z.string().min(1).max(80) })),
+  removed: z.array(z.string()).default([]),
+  cleared: z.array(z.string()).default([]),
+});
+export type CheckResponse = z.infer<typeof CheckResponse>;

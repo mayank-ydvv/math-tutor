@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { env } from "./env";
 import { SseParser } from "./sse";
-import { parseAskEvent, type AskEvent } from "./tools/schema";
+import { CheckResponse, parseAskEvent, type AskEvent } from "./tools/schema";
 
 const Health = z.object({ ok: z.literal(true) });
 
@@ -56,4 +56,25 @@ export async function ask(req: AskRequest, onEvent: (e: AskEvent) => void, signa
       if (event) onEvent(event);
     }
   }
+}
+
+export interface CheckRequest {
+  pageId: string;
+  /** WebP base64 of the changed region only. */
+  region: string;
+  /** The region in page coords. */
+  bbox: [number, number, number, number];
+  sessionId?: string;
+}
+
+/** POST /check. Throws on HTTP errors or a response that doesn't match the contract. */
+export async function check(req: CheckRequest, signal?: AbortSignal): Promise<CheckResponse> {
+  const res = await fetch(`${env.NEXT_PUBLIC_API_URL}/check`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(req),
+    signal,
+  });
+  if (!res.ok) throw new Error(`/check answered ${res.status}`);
+  return CheckResponse.parse(await res.json());
 }
