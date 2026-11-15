@@ -18,6 +18,10 @@ JSON = dict[str, Any]
 INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 
 
+class _ThinkingLevelRejected(ProviderError):
+    """400 from Gemini: the model doesn't support the requested thinking level."""
+
+
 def user_input(text: str, image_webp: bytes | None) -> list[JSON]:
     content: list[JSON] = [{"type": "text", "text": text}]
     if image_webp:
@@ -31,13 +35,42 @@ def user_input(text: str, image_webp: bytes | None) -> list[JSON]:
     return [{"type": "user_input", "content": content}]
 
 
+# Lite models accept "minimal" thinking; others (e.g. gemini-3.8-flash) start at "low".
+THINKING_FALLBACK = "low"
+
+
 class GeminiClient:
     def __init__(self, http: httpx.AsyncClient, api_key: str) -> None:
         self.http = http
         self.api_key = api_key
+        # model → thinking level it accepted after rejecting the requested one
+        self._thinking: dict[str, str] = {}
 
     async def events(self, body: JSON) -> AsyncIterator[JSON]:
-        """POST an interaction with stream=true and yield each SSE event payload."""
+        """POST an interaction with stream=true and yield each SSE event payload.
+
+        If the model rejects the requested thinking level, retry once with a level it
+        supports and remember it for that model (no hard-coded per-model table).
+        """
+        model = str(body.get("model", ""))
+        gen = dict(body.get("generation_config") or {})
+        if "thinking_level" in gen and model in self._thinking:
+            gen["thinking_level"] = self._thinking[model]
+            body = {**body, "generation_config": gen}
+        try:
+            async for event in self._events(body):
+                yield event
+        except _ThinkingLevelRejected:
+            if gen.get("thinking_level") == THINKING_FALLBACK:
+                raise ProviderError(
+                    f"{model} rejected thinking level {THINKING_FALLBACK}"
+                ) from None
+            self._thinking[model] = THINKING_FALLBACK
+            retry = {**body, "generation_config": {**gen, "thinking_level": THINKING_FALLBACK}}
+            async for event in self._events(retry):
+                yield event
+
+    async def _events(self, body: JSON) -> AsyncIterator[JSON]:
         if not self.api_key:
             raise ProviderNotConfiguredError("GEMINI_API_KEY is not set")
         async with self.http.stream(
@@ -49,6 +82,8 @@ class GeminiClient:
         ) as res:
             if res.status_code >= 400:
                 detail = (await res.aread()).decode("utf-8", "replace")[:500]
+                if res.status_code == 400 and "thinking level" in detail.lower():
+                    raise _ThinkingLevelRejected(detail)
                 raise ProviderError(f"Gemini HTTP {res.status_code}: {detail}")
             async for line in res.aiter_lines():
                 if not line.startswith("data:"):
