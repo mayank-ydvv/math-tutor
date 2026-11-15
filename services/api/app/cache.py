@@ -105,6 +105,14 @@ class LineCache:
         p = self._pages.get(page_id)
         return [] if p is None else [p.by_id[i] for _, _, i in p.order]
 
+    def drop_page(self, page_id: str) -> bool:
+        """Forget a page's lines (session deleted). O(L of that page)."""
+        p = self._pages.pop(page_id, None)
+        if p is None:
+            return False
+        self._count -= len(p.by_id)
+        return True
+
     def __len__(self) -> int:
         return self._count
 

@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.deps import build_providers
 from app.logs import configure_logging, log_event
-from app.routes import ask, audio, check
+from app.routes import ask, audio, check, sessions
 
 
 @asynccontextmanager
@@ -43,7 +43,7 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.web_origins(),
-        allow_methods=["*"],
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
         allow_headers=["*"],
     )
 
@@ -54,6 +54,7 @@ def create_app() -> FastAPI:
     app.include_router(ask.router)
     app.include_router(audio.router)
     app.include_router(check.router)
+    app.include_router(sessions.router)
     return app
 
 
