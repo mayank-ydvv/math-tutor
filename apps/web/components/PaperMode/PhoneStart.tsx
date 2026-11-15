@@ -12,7 +12,9 @@ export function PhoneStart() {
   const editor = useStore(editorStore);
   const input = useRef<HTMLInputElement>(null);
   const [dismissed, setDismissed] = useState(false);
-  const fresh = pages.length === 1 && pages[0]?.kind === "blank";
+  // Only an untouched notebook: one blank page and nothing written on it yet.
+  const fresh =
+    pages.length === 1 && pages[0]?.kind === "blank" && (editor?.getCurrentPageShapes().length ?? 0) <= 1;
   if (dismissed || !fresh || !editor) return null;
 
   return (
