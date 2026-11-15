@@ -119,10 +119,27 @@ class FakeLLM:
             yield call
 
 
+def demo_llm() -> FakeLLM:
+    """LLM_PROVIDER=fake: an offline stand-in that behaves like a tutor (dev, demos, latency
+    plumbing). Tests build their own FakeLLM with explicit replies."""
+    return FakeLLM(
+        json_reply={
+            "ask": True,
+            "note": "check the sign on this line",
+            "silly": False,
+            "roast": "",
+        },
+        tool_calls=[
+            {"tool": "highlight", "lineId": "L1"},
+            {"tool": "speak", "text": "Start by recalling what the first problem is asking for."},
+        ],
+    )
+
+
 def make_llm(settings: Settings, http: httpx.AsyncClient) -> LLMClient:
     match settings.llm_provider:
         case "fake":
-            return FakeLLM()
+            return demo_llm()
         case "gemini":
             return GeminiLLM(GeminiClient(http, settings.gemini_api_key))
         case _:
