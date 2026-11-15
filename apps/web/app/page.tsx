@@ -25,7 +25,6 @@ export default function Home() {
           </Link>
         </div>
         <ApiStatus />
-        <AccountCard />
         <h2>What it does</h2>
         <ul className="features">
           {FEATURES.map(([name, text]) => (
@@ -35,6 +34,9 @@ export default function Home() {
             </li>
           ))}
         </ul>
+        {/* Below the fold-critical content: it appears once sign-in status loads, and
+            anything above it must not move when it does (layout shift). */}
+        <AccountCard />
       </div>
     </main>
   );
