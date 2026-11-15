@@ -52,6 +52,7 @@ export class TutorSession {
   constructor(private readonly sessionId: string) {
     this.socket = new AudioSocket(sessionId, (m) => this.onAudio(m));
     document.addEventListener("visibilitychange", this.onVisibility);
+    Mic.prefetch();
   }
 
   // ---------- always-on ----------
