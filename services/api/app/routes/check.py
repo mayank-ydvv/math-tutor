@@ -9,7 +9,8 @@ from pydantic import BaseModel, Field, field_validator
 from app.agent.notes import explain_mistake
 from app.cache import CachedLine, PageLines
 from app.deps import Providers, get_providers
-from app.logs import timed
+from app.errors import MESSAGES, classify
+from app.logs import log_event, timed
 from app.providers import ProviderError, ProviderNotConfiguredError
 from app.ratelimit import client_key, enforce
 from app.routes.ask import MAX_SNAPSHOT_B64, decode_snapshot
@@ -75,7 +76,8 @@ async def check(
             ocr = await providers.ocr.read_lines(image, req.bbox)
             extra["lines"] = len(ocr)
     except (ProviderError, ProviderNotConfiguredError) as e:
-        raise HTTPException(503, str(e)) from e
+        log_event("check_failed", error=str(e))
+        raise HTTPException(503, MESSAGES[classify(e)]) from e
 
     cache = providers.lines
     update = cache.apply_region(req.pageId, req.bbox, ocr)

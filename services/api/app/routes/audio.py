@@ -7,6 +7,7 @@ from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 
 from app.agent.gate import GateDecision, classify
 from app.deps import Providers
+from app.errors import friendly
 from app.logs import log_event, timed
 from app.providers import ProviderError, ProviderNotConfiguredError
 
@@ -62,7 +63,7 @@ async def handle_utterance(
             text = await providers.stt.transcribe(audio, SAMPLE_RATE)
     except (ProviderError, ProviderNotConfiguredError) as e:
         log_event("stt_failed", error=str(e))
-        await ws.send_json({"type": "error", "message": str(e)})
+        await ws.send_json(friendly(e))
         return
     await ws.send_json({"type": "final", "text": text})
     decision = await decide(providers, text, mode, recent, require_wake_word)

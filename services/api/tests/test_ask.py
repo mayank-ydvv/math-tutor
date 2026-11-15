@@ -2,9 +2,11 @@ import base64
 import json
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.deps import Providers
+from app.providers import ProviderError, ProviderNotConfiguredError
 from app.providers.llm import FakeLLM
 from app.providers.ocr import FakeOCR, OcrLine
 
@@ -105,3 +107,30 @@ def test_ask_reuses_line_ids_from_check(client: TestClient, fakes: Providers) ->
     assert out[0]["lines"] == [{"id": "L1", "latex": "2x + 3 = 7", "bbox": [100, 200, 500, 240]}]
     assert out[1] == {"tool": "highlight", "lineId": "L1"}
     assert calls == []  # served from the cache: no OCR
+
+
+class Failing(FakeLLM):
+    def __init__(self, exc: Exception) -> None:
+        super().__init__()
+        self.exc = exc
+
+    async def stream_tool_calls(self, **kw: Any) -> Any:
+        raise self.exc
+        yield {}
+
+
+@pytest.mark.parametrize(
+    ("exc", "code"),
+    [
+        (ProviderNotConfiguredError("GEMINI_API_KEY is not set"), "not_configured"),
+        (ProviderError("Gemini HTTP 500: secret detail"), "provider_down"),
+    ],
+)
+def test_provider_errors_are_friendly_and_coded(
+    client: TestClient, fakes: Providers, exc: Exception, code: str
+) -> None:
+    fakes.llm = Failing(exc)
+    out = events(client, body())
+    assert out[0]["type"] == "error" and out[0]["code"] == code
+    assert "secret detail" not in out[0]["message"] and "GEMINI" not in out[0]["message"]
+    assert out[-1] == {"type": "done"}

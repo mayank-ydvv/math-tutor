@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from app.agent.orchestrator import run_agent
 from app.agent.prompt import PromptLine
 from app.deps import Providers, get_providers
+from app.errors import friendly
 from app.logs import log_event, timed
 from app.providers import ProviderError, ProviderNotConfiguredError
 from app.ratelimit import client_key, enforce
@@ -88,7 +89,7 @@ async def ask_events(
                 yield sse(call.model_dump(exclude_none=True))
     except (ProviderError, ProviderNotConfiguredError) as e:
         log_event("ask_failed", error=str(e))
-        yield sse({"type": "error", "message": str(e)})
+        yield sse(friendly(e))
     yield sse({"type": "done"})
 
 
