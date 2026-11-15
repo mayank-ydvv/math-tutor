@@ -159,4 +159,15 @@ Choices the spec left open, and the reason for each. Newest at the bottom of eac
   - the storage bucket and its per-user policies.
   Realtime `DELETE` events can't be filtered and carry only the primary key under RLS, so clients ignore ids they don't know.
 - **Not synced yet:** the server's OCR line cache is in memory (a restart re-reads pages on demand); a session's chat transcript; pages created while signed out are uploaded on the next signed-in open (best effort, through tldraw's asset resolver).
-- **Pending:** the acceptance check (a mistake flagged on a phone shows on the laptop within 2 s) needs a Supabase project. The code logs arrival delay with `?debug=1` (`[sync] mark arrived … ms after it was saved`).
+- **Local Supabase for development.** The account's hosted free plan was full (2 active projects, and one was stuck "hibernating"), so development uses the Supabase CLI stack in Docker.
+  - The CLI comes from the `supabase` npm package, because Homebrew needed an Xcode update.
+  - Ports are shifted to 553xx so it runs alongside another project's local stack on 543xx.
+  - Analytics and edge functions are off. Both migrations apply cleanly, `db lint` is clean, RLS is on for all 5 tables, the publication covers pages/strokes/annotations, and the `pages` bucket is private.
+- **Acceptance (spec §13, Phase 6) passed on the local stack.** Phone = `localhost:3000` at 375×812; laptop = `127.0.0.1:3000` at 1280×800. Different origins have separate storage, so nothing could leak between them except through Supabase. Both were signed in as a local test user.
+  - A mistake flagged on the phone reached the laptop, same page-coordinate box and note, in **491, 381, 440, 487, 31 and 61 ms** (target ≤ 2 s).
+  - Deleting a mark on the phone removed it on the laptop.
+  - A stroke drawn on the phone appeared on the laptop live, on the same line.
+  - The laptop loaded the phone's page from Storage under the same id, and didn't add its own starter page.
+  - The mark was injected through the same store path `/check` results use, because live OCR needs a Gemini key.
+- **Dev hosts:** `allowedDevOrigins` includes `127.0.0.1` plus `DEV_ALLOWED_ORIGINS`. The API's `WEB_ORIGIN` is now a comma-separated list.
+- **Bug found by the sync test:** the phone's photo prompt reappeared over existing ink when a synced session was reopened. It now shows only on an untouched notebook.

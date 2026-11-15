@@ -21,12 +21,17 @@ Design rules, data model and API contracts are in the build spec. Choices the sp
 
 ## Optional: sync across devices (Supabase)
 
-1. Create a free project at [supabase.com](https://supabase.com), and turn on email sign-in under Auth.
-2. Apply the migrations in `supabase/migrations/`, in order (SQL editor, or `supabase db push` with the CLI).
-3. In Auth → URL configuration, add your site URL (e.g. `http://localhost:3000`) as a redirect URL.
-4. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env`, then restart `pnpm dev`.
+**Locally (free, no account):** needs Docker Desktop running.
 
-Sign in from the home page on each device. Your sessions, pages, ink and the tutor's marks follow you.
+1. `pnpm db:start` starts Supabase on ports 553xx and applies `supabase/migrations/`.
+2. `pnpm db:env` prints the local keys. Put `API_URL` into `NEXT_PUBLIC_SUPABASE_URL` and `ANON_KEY` into `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env`, then restart `pnpm dev`.
+3. Sign in from the home page. Sign-in emails never leave your machine: open them in Mailpit at http://127.0.0.1:55324.
+
+To try a second "device" on the same machine, open http://127.0.0.1:3000; it keeps separate browser storage from `localhost`. For a real phone on your Wi-Fi, add your Mac's IP to `DEV_ALLOWED_ORIGINS` and `WEB_ORIGIN` in `.env`, and to `additional_redirect_urls` in `supabase/config.toml`.
+
+**Hosted:** create a Supabase project, apply the migrations (SQL editor or `supabase db push`), add your site URL under Auth → URL configuration, and set the same two `NEXT_PUBLIC_SUPABASE_*` values.
+
+Your sessions, pages, ink and the tutor's marks then follow you across devices.
 
 ## Checks
 
@@ -75,5 +80,5 @@ Add `?debug=1` to a session URL to log per-stage latency in the console and to o
 | 3 | OCR, line ids, mistake flagging | built; live test needs API keys |
 | 4 | Handwriting, graphs, roast mode | built; live test needs API keys |
 | 5 | Always-on listening | built; gate accuracy test needs a Gemini key |
-| 6 | Cross-device sync | built; live test needs a Supabase project |
+| 6 | Cross-device sync | done (verified on local Supabase) |
 | 7 | Hardening | |
