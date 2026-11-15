@@ -5,7 +5,7 @@ from collections import deque
 
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 
-from app.agent.gate import GateDecision, classify
+from app.agent.gate import GateDecision, classify, rule_decision
 from app.deps import Providers
 from app.errors import friendly
 from app.logs import log_event, timed
@@ -27,18 +27,14 @@ async def decide(
 ) -> GateDecision:
     if mode == "ptt":
         # Push-to-talk: the student pressed the button, so they are addressing the tutor.
-        # "stop" still works as a command.
-        ruled = (
-            await classify(providers.llm, "", text)
-            if text.strip().lower().startswith("stop")
-            else None
-        )
+        # "stop" still works as a command (a rule, no model call).
+        ruled = rule_decision(text)
         if ruled is not None and ruled.command:
             return ruled
-        return GateDecision(bool(text), reason="push-to-talk")
+        return GateDecision(bool(text.strip()), reason="push-to-talk")
     with timed("gate"):
         return await classify(
-            providers.llm,
+            providers.gate_llm or providers.llm,
             providers.settings.gate_model_name(),
             text,
             list(recent),
