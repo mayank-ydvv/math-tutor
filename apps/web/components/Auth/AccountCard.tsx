@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
 import { authUser, initAuth, sendMagicLink, signOut } from "@/lib/sync/auth";
+import { deleteSession } from "@/lib/sync/deleteSession";
 import { supabase } from "@/lib/sync/supabase";
 
 interface SessionRow {
@@ -11,8 +12,9 @@ interface SessionRow {
   created_at: string;
 }
 
-function RecentSessions() {
+function RecentSessions({ userId }: { userId: string }) {
   const [rows, setRows] = useState<SessionRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     void supabase()
       ?.from("sessions")
@@ -23,16 +25,32 @@ function RecentSessions() {
   }, []);
   if (!rows) return null;
   if (rows.length === 0) return <p className="muted">No sessions yet. Start one and it shows up here on all your devices.</p>;
+  const remove = async (r: SessionRow) => {
+    if (!window.confirm("Delete this session? Its pages, ink and the tutor's marks are removed from all your devices. This can't be undone.")) return;
+    setError(null);
+    try {
+      await deleteSession(r.id, userId);
+      setRows((prev) => prev?.filter((x) => x.id !== r.id) ?? null);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
   return (
-    <ul className="session-list">
-      {rows.map((r) => (
-        <li key={r.id}>
-          <Link href={`/session/${r.id}`}>
-            Session from {new Date(r.created_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="session-list">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <Link href={`/session/${r.id}`}>
+              Session from {new Date(r.created_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+            </Link>{" "}
+            <button type="button" className="link-button danger" onClick={() => void remove(r)}>
+              Delete
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && <p role="alert">{error}</p>}
+    </>
   );
 }
 
@@ -60,7 +78,7 @@ export function AccountCard() {
           </button>
         </p>
         <h2>Your sessions</h2>
-        <RecentSessions />
+        <RecentSessions userId={user.id} />
       </section>
     );
   }

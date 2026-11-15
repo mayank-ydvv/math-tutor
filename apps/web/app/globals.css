@@ -278,3 +278,4 @@ h2 { font-size: 1.25rem; margin: 32px 0 8px; }
   padding: 8px 14px; border-radius: 999px; background: #1d2433; color: #fff; font-size: 0.875rem;
   max-width: calc(100% - 32px); text-align: center; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
 }
+.link-button.danger { color: var(--mistake); font-size: 0.875rem; }
