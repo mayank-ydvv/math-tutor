@@ -42,7 +42,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="AI Math Tutor API", version="0.1.0", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[settings.web_origin],
+        allow_origins=settings.web_origins(),
         allow_methods=["*"],
         allow_headers=["*"],
     )

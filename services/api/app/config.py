@@ -18,7 +18,8 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    web_origin: str = "http://localhost:3000"
+    # Comma-separated origins allowed by CORS (e.g. add http://192.168.1.20:3000 for a phone).
+    web_origin: str = "http://localhost:3000,http://127.0.0.1:3000"
 
     supabase_url: str = ""
     supabase_service_role_key: str = ""
@@ -43,6 +44,9 @@ class Settings(BaseSettings):
     # SymPy step checks run in this many worker processes (0 = inline, for tests).
     check_workers: int = 2
     check_timeout_s: float = 2.0
+
+    def web_origins(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.web_origin.split(",") if o.strip()]
 
     # Defaults per provider when GATE_MODEL / AGENT_MODEL / OCR_MODEL are empty.
     # Gemini ids checked against https://aistudio.google.com/docs/models (Nov 2026).
