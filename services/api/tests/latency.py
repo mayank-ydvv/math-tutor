@@ -33,7 +33,7 @@ import websockets
 
 SAMPLE_RATE = 16_000
 FRAME_BYTES = 3200  # 100 ms of 16-bit mono, like the client
-VAD_END_MS = 450.0  # apps/web/lib/audio/listener.ts VAD_TUNING.redemptionMs
+VAD_END_MS = 350.0  # apps/web/lib/audio/listener.ts VAD_TUNING.redemptionMs
 TTS_START_MS = 300.0  # spec §11 budget for browser speechSynthesis to start
 TARGET_MS = 2500.0
 QUESTION = "How do I start the first problem?"

@@ -17,7 +17,7 @@ export const VAD_TUNING = {
   positiveSpeechThreshold: 0.6,
   negativeSpeechThreshold: 0.45,
   minSpeechMs: 400,
-  redemptionMs: 450,
+  redemptionMs: 350,
   preSpeechPadMs: 300,
 } as const;
 
