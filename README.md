@@ -43,6 +43,10 @@ This runs ESLint, `tsc` and Vitest for the web app, and ruff, `mypy --strict` an
 
 With a Gemini key in `.env`, `cd services/api && uv run pytest -m live` checks the intent gate against 20 recorded-style sentences (spec: 0 false triggers, at least 9/10 questions).
 
+## Privacy
+
+Audio is sent only while you speak (push-to-talk, or speech the on-device VAD detects) and is never stored. Signed-in sessions can be deleted from the home page; that removes their pages, ink, marks and OCR text everywhere.
+
 ## Using the notebook
 
 Click **Start session** on the home page. On the canvas:
@@ -65,10 +69,20 @@ To use your own handwriting font (e.g. made with [Calligraphr](https://www.calli
 
 Add `?debug=1` to a session URL to log per-stage latency in the console and to outline the region that each pen pause would send for checking.
 
+### More checks
+
+```bash
+cd apps/web && pnpm e2e                     # Playwright smoke test (mocked API, fake mic)
+cd services/api && uv run pytest -m live    # intent gate vs the real model (needs GEMINI_API_KEY)
+cd services/api && uv run python tests/latency.py   # speech end → first word, 20 runs (API running, real keys)
+```
+
+PWA check on a production build: `cd apps/web && pnpm build && pnpm exec next start --port 3005`, then `PWA_BASE_URL=http://localhost:3005 pnpm e2e pwa`.
+
 ## Deploy
 
 - **Web:** Vercel, root directory `apps/web`. Set `NEXT_PUBLIC_TLDRAW_LICENSE_KEY`: tldraw stops rendering on a real domain without a license key (a hobby license is free).
-- **API:** `docker build -t math-tutor-api services/api`, then run it on Render or Fly.io with the env vars from `.env.example`. The image listens on `$PORT` (default 8000).
+- **API:** `docker build -t math-tutor-api services/api`, then run it on Render or Fly.io with the env vars from `.env.example`. Set `WEB_ORIGIN` to your site and `TRUST_PROXY=true`. The image listens on `$PORT` (default 8000).
 
 ## Status
 
@@ -81,4 +95,4 @@ Add `?debug=1` to a session URL to log per-stage latency in the console and to o
 | 4 | Handwriting, graphs, roast mode | built; live test needs API keys |
 | 5 | Always-on listening | built; gate accuracy test needs a Gemini key |
 | 6 | Cross-device sync | done (verified on local Supabase) |
-| 7 | Hardening | |
+| 7 | Hardening | done; latency target needs a run with real keys |

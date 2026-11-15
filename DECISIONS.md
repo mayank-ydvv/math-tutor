@@ -171,3 +171,34 @@ Choices the spec left open, and the reason for each. Newest at the bottom of eac
   - The mark was injected through the same store path `/check` results use, because live OCR needs a Gemini key.
 - **Dev hosts:** `allowedDevOrigins` includes `127.0.0.1` plus `DEV_ALLOWED_ORIGINS`. The API's `WEB_ORIGIN` is now a comma-separated list.
 - **Bug found by the sync test:** the phone's photo prompt reappeared over existing ink when a synced session was reopened. It now shows only on an untouched notebook.
+
+## Phase 7 — Hardening
+
+- **Rate limits:** an in-memory token bucket per client IP and route. `/ask` gets 20 per minute, `/check` 60 per minute (`RATE_ASK_PER_MIN`, `RATE_CHECK_PER_MIN`). Over the limit, the API returns 429 with `Retry-After`. Memory is bounded by an LRU of 10,000 clients. `X-Forwarded-For` is only trusted with `TRUST_PROXY=true` (behind Render or Fly); otherwise anyone could fake it to dodge the limit. A multi-instance deploy would move the buckets to Redis.
+- **Errors:** provider failures reach the student as `{"type":"error","code":"not_configured"|"provider_down","message":…}` in plain words. The raw provider error goes only to the server logs. The client maps failed fetches ("can't reach the tutor server"), 429 and 5xx to short messages, and clears an old error once the tutor answers again.
+- **Offline:** a banner says writing still works and is saved locally. Pen-pause checks that failed while offline run again on the `online` event.
+- **Deleting a session (spec §12):**
+  - The signed-in client deletes the `sessions` row through Supabase; RLS proves ownership and the delete cascades to pages, strokes, annotations and OCR lines.
+  - The client also removes the page images and this device's IndexedDB copy (`TLDRAW_DOCUMENT_v2notebook-<id>`).
+  - `DELETE /sessions/{id}?pageId=…` on the API purges the in-memory OCR text for those pages. The API holds no database credentials and never stores audio.
+  - Verified end to end on the local stack: every row, image and the local copy were gone.
+- **`LLM_PROVIDER=fake`** now behaves like a small demo tutor (the gate says yes, the agent highlights and gives a hint), so the app and the latency script run end to end offline. Tests still configure their own fakes.
+- **Latency script** (`services/api/tests/latency.py`, spec §13):
+  - It sends a `say`-generated question over WS `/audio` in auto mode (so the gate is included), then calls `/ask` with cached lines.
+  - VAD end-of-speech (450 ms) and TTS start (300 ms) are added as fixed client budgets, since they can't run headlessly.
+  - Output: per-stage median and p90 over 20 runs, and pass/fail at a 2.5 s median.
+  - With fake providers, 20/20 runs succeed, and the server's own overhead (WebSocket, gate plumbing, SSE) is under 10 ms. So STT + gate + agent have about 1.75 s of the budget.
+  - **The real-provider run needs `GEMINI_API_KEY` and `GROQ_API_KEY` and hasn't been run yet.**
+- **Playwright smoke test** (`apps/web/e2e/push-to-talk.spec.ts`, spec §14):
+  - Uses Chrome's fake microphone and mocks WS `/audio`, `/ask`, `/check` and `/health`.
+  - Checks the transcript, the spoken hint in the panel, the highlighted line, and the snapshot sent to `/ask`, and that at least 0.5 s of a 1.2 s first press and at least 0.8 s of a 1 s later press are sent.
+  - Locally it uses the installed Chrome; CI installs Chromium (Playwright 1.65.0, held back from 1.65.1 by pnpm's release-age policy).
+- **Bugs this test found:**
+  - The capture worklet sized each new batch from the previous one *after* transferring its buffer, so `length` read 0 and only the first 100 ms of every push-to-talk press was ever sent.
+  - The mic's `MediaStreamAudioSourceNode` was only held locally (it could be garbage-collected), and the worklet wasn't connected to the destination.
+  - All three are fixed. The worklet file is now prefetched when a session opens; the mic itself still waits for the press.
+- **PWA (spec §13):** Lighthouse 12+ no longer has a PWA category. `e2e/pwa.spec.ts` instead asks Chrome's own installability check (`Page.getInstallabilityErrors`), and confirms the service worker activates and controls the page and the shell loads offline. It passes on a production build (`PWA_BASE_URL=…`). The only Chrome note was `in-incognito`, which every Playwright context gets.
+- **Lighthouse 13** (production build, simulated mid-range phone):
+  - Home: performance 98, accessibility 100, best practices 96, SEO 100, CLS 0. The account card moved below the feature list, which brought CLS from 0.11 to 0. The best-practices point is a local CORS log from serving on an unlisted port.
+  - Session page: accessibility, best practices and SEO all 100, but **performance 40**. The tldraw canvas and its JavaScript dominate the first load under 4× CPU throttling.
+  - **Known gap:** splitting or deferring the canvas bundle and preloading the starter page are the next steps if this matters on low-end phones.
