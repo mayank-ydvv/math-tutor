@@ -3,7 +3,10 @@
 class PcmCapture extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.batch = new Float32Array(Math.round(sampleRate / 10));
+    // Fixed size: after a batch's buffer is transferred, its .length reads 0, so the
+    // next batch must not be sized from the old one.
+    this.size = Math.round(sampleRate / 10);
+    this.batch = new Float32Array(this.size);
     this.n = 0;
   }
   process(inputs) {
@@ -11,9 +14,9 @@ class PcmCapture extends AudioWorkletProcessor {
     if (!ch) return true;
     for (let i = 0; i < ch.length; i++) {
       this.batch[this.n++] = ch[i];
-      if (this.n === this.batch.length) {
+      if (this.n === this.size) {
         this.port.postMessage(this.batch, [this.batch.buffer]);
-        this.batch = new Float32Array(this.batch.length);
+        this.batch = new Float32Array(this.size);
         this.n = 0;
       }
     }
