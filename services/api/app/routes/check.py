@@ -3,7 +3,7 @@
 import asyncio
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
 from app.agent.notes import explain_mistake
@@ -11,6 +11,7 @@ from app.cache import CachedLine, PageLines
 from app.deps import Providers, get_providers
 from app.logs import timed
 from app.providers import ProviderError, ProviderNotConfiguredError
+from app.ratelimit import client_key, enforce
 from app.routes.ask import MAX_SNAPSHOT_B64, decode_snapshot
 
 router = APIRouter()
@@ -63,8 +64,9 @@ def _predecessor(page: PageLines, line: CachedLine) -> CachedLine | None:
 
 @router.post("/check", response_model_exclude_none=True)
 async def check(
-    req: CheckRequest, providers: Annotated[Providers, Depends(get_providers)]
+    req: CheckRequest, request: Request, providers: Annotated[Providers, Depends(get_providers)]
 ) -> CheckResponse:
+    enforce(providers.check_limit, client_key(request, providers.settings.trust_proxy))
     image = decode_snapshot(req.region)
     if image is None:
         raise HTTPException(422, "region is empty")

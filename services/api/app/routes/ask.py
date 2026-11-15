@@ -6,7 +6,7 @@ import json
 from collections.abc import AsyncIterator
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -15,6 +15,7 @@ from app.agent.prompt import PromptLine
 from app.deps import Providers, get_providers
 from app.logs import log_event, timed
 from app.providers import ProviderError, ProviderNotConfiguredError
+from app.ratelimit import client_key, enforce
 
 router = APIRouter()
 
@@ -93,8 +94,9 @@ async def ask_events(
 
 @router.post("/ask")
 async def ask(
-    req: AskRequest, providers: Annotated[Providers, Depends(get_providers)]
+    req: AskRequest, request: Request, providers: Annotated[Providers, Depends(get_providers)]
 ) -> StreamingResponse:
+    enforce(providers.ask_limit, client_key(request, providers.settings.trust_proxy))
     snapshot = decode_snapshot(req.snapshot)
     return StreamingResponse(
         ask_events(req, providers, snapshot),

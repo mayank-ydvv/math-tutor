@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     check_workers: int = 2
     check_timeout_s: float = 2.0
 
+    # Per client per minute. A question costs one /ask; checks run after each pen pause.
+    rate_ask_per_min: int = 20
+    rate_check_per_min: int = 60
+    # Behind a reverse proxy (Render, Fly): trust X-Forwarded-For for the client IP.
+    trust_proxy: bool = False
+
     def web_origins(self) -> list[str]:
         return [o.strip().rstrip("/") for o in self.web_origin.split(",") if o.strip()]
 

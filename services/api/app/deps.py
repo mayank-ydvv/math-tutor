@@ -13,6 +13,7 @@ from app.math.verify import StepResult, check_step
 from app.providers.llm import LLMClient, make_llm
 from app.providers.ocr import MathOCR, make_ocr
 from app.providers.stt import SpeechToText, make_stt
+from app.ratelimit import RateLimiter
 
 
 class StepChecking(Protocol):
@@ -39,6 +40,8 @@ class Providers:
     ocr: MathOCR
     checker: StepChecking = field(default_factory=InlineChecker)
     lines: LineCache = field(default_factory=LineCache)
+    ask_limit: RateLimiter = field(default_factory=lambda: RateLimiter(20, 60))
+    check_limit: RateLimiter = field(default_factory=lambda: RateLimiter(60, 60))
 
 
 def build_providers(settings: Settings, http: httpx.AsyncClient) -> Providers:
@@ -55,6 +58,8 @@ def build_providers(settings: Settings, http: httpx.AsyncClient) -> Providers:
         llm=make_llm(settings, http),
         ocr=make_ocr(settings, http),
         checker=checker,
+        ask_limit=RateLimiter(settings.rate_ask_per_min, 60),
+        check_limit=RateLimiter(settings.rate_check_per_min, 60),
     )
 
 
