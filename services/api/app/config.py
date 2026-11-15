@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     # The intent gate runs on every sentence, so it gets the fastest classifier available:
     # Groq when a key is set ("auto"), else the main LLM provider.
     gate_provider: Literal["auto", "groq", "llm"] = "auto"
-    ocr_fallback_model: str = "gemini-3.5-flash-lite"
+    ocr_fallback_model: str = "gemini-3.1-flash-lite"
 
     ocr_provider: Literal["gemini", "mathpix", "fake"] = "gemini"
     ocr_model: str = ""
@@ -89,8 +89,10 @@ _DEFAULT_MODELS: dict[str, tuple[str, str]] = {
     "fake": ("fake-agent", "fake-gate"),
 }
 GROQ_GATE_MODEL = "openai/gpt-oss-20b"
-# Handwriting OCR runs after a pen pause, off the voice path, so accuracy wins over speed.
-GEMINI_OCR_MODEL = "gemini-3.8-flash"
+# OCR also sets how fast a mistake is circled (~3 s target). 3.8-flash timed out under
+# free-tier load (Nov 2026) while Flash-Lite read printed and LaTeX lines correctly; set
+# OCR_MODEL=gemini-3.8-flash for harder handwriting if latency allows.
+GEMINI_OCR_MODEL = "gemini-3.5-flash-lite"
 
 
 @lru_cache(maxsize=1)
