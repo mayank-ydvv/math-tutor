@@ -271,3 +271,10 @@ h2 { font-size: 1.25rem; margin: 32px 0 8px; }
 .sync-status { margin: 0; font-size: 0.75rem; color: #5b6475; }
 .sync-status[data-sync="live"] { color: #2e8b57; }
 .sync-status[data-sync="error"] { color: #d93a2b; }
+
+/* ---------- Status ---------- */
+.offline-banner {
+  position: absolute; left: 50%; top: 60px; transform: translateX(-50%); z-index: 460; margin: 0;
+  padding: 8px 14px; border-radius: 999px; background: #1d2433; color: #fff; font-size: 0.875rem;
+  max-width: calc(100% - 32px); text-align: center; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}

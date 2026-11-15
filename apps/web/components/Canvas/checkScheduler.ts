@@ -38,6 +38,11 @@ export class CheckScheduler {
   /** Any pen activity restarts the 2 s countdown. O(1). */
   poke = (): void => this.idle.poke();
 
+  /** Back online: retry regions that failed while offline. */
+  retryPending = (): void => {
+    if (!this.dirty.isEmpty()) void this.flush();
+  };
+
   private async flush(): Promise<void> {
     await Promise.all(this.dirty.pageIds().filter((id) => !this.busy.has(id)).map((id) => this.checkPage(id)));
   }

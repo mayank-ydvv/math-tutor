@@ -32,13 +32,8 @@ export interface AskRequest {
  * first hint is spoken before the model has finished the rest. O(response bytes).
  */
 export async function ask(req: AskRequest, onEvent: (e: AskEvent) => void, signal?: AbortSignal): Promise<void> {
-  const res = await fetch(`${env.NEXT_PUBLIC_API_URL}/ask`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(req),
-    signal,
-  });
-  if (!res.ok || !res.body) throw new Error(`The tutor server answered ${res.status}`);
+  const res = await post("/ask", req, signal);
+  if (!res.ok || !res.body) throw new Error(httpMessage(res.status));
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   const parser = new SseParser();
   for (;;) {
@@ -70,12 +65,31 @@ export interface CheckRequest {
 
 /** POST /check. Throws on HTTP errors or a response that doesn't match the contract. */
 export async function check(req: CheckRequest, signal?: AbortSignal): Promise<CheckResponse> {
-  const res = await fetch(`${env.NEXT_PUBLIC_API_URL}/check`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(req),
-    signal,
-  });
-  if (!res.ok) throw new Error(`/check answered ${res.status}`);
+  const res = await post("/check", req, signal);
+  if (!res.ok) throw new Error(httpMessage(res.status));
   return CheckResponse.parse(await res.json());
+}
+
+export const OFFLINE_MESSAGE = "Can't reach the tutor server. Check your connection and try again.";
+
+/** Words a student can act on, for each way a request can fail. */
+export function httpMessage(status: number): string {
+  if (status === 429) return "You're asking very fast. Give it a few seconds.";
+  if (status === 503) return "The tutor's AI service isn't answering right now. Try again in a moment.";
+  if (status >= 500) return "The tutor server hit a problem. Try again in a moment.";
+  return `The tutor couldn't handle that request (${status}).`;
+}
+
+async function post(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
+  try {
+    return await fetch(`${env.NEXT_PUBLIC_API_URL}${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    throw new Error(OFFLINE_MESSAGE); // network down, server stopped, CORS refused
+  }
 }

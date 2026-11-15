@@ -25,7 +25,7 @@ export type OcrLine = z.infer<typeof OcrLine>;
 /** Non-tool events on the /ask stream. */
 export const AskControl = z.discriminatedUnion("type", [
   z.object({ type: z.literal("lines"), lines: z.array(OcrLine) }),
-  z.object({ type: z.literal("error"), message: z.string() }),
+  z.object({ type: z.literal("error"), message: z.string(), code: z.string().optional() }),
   z.object({ type: z.literal("done") }),
 ]);
 export type AskControl = z.infer<typeof AskControl>;
@@ -48,7 +48,7 @@ export const AudioMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("final"), text: z.string() }),
   z.object({ type: z.literal("gate"), ask: z.boolean() }),
   z.object({ type: z.literal("command"), name: z.literal("stop") }),
-  z.object({ type: z.literal("error"), message: z.string() }),
+  z.object({ type: z.literal("error"), message: z.string(), code: z.string().optional() }),
 ]);
 export type AudioMessage = z.infer<typeof AudioMessage>;
 

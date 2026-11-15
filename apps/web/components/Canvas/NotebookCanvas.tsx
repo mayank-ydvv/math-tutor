@@ -6,6 +6,7 @@ import "tldraw/tldraw.css";
 import { VoiceControls } from "@/components/MicStatus/VoiceControls";
 import { WebcamCapture } from "@/components/PaperMode/WebcamCapture";
 import { PhoneStart } from "@/components/PaperMode/PhoneStart";
+import { OfflineBanner } from "@/components/Status/OfflineBanner";
 import { BottomSheet } from "@/components/TutorPanel/BottomSheet";
 import { TutorFeed } from "@/components/TutorPanel/TutorFeed";
 import { TutorPanel } from "@/components/TutorPanel/TutorPanel";
@@ -72,11 +73,13 @@ export default function NotebookCanvas({ sessionId, debug }: { sessionId: string
       // Pen idle → only the changed regions go to /check (`?debug=1` outlines them).
       const checks = new CheckScheduler(editor, { sessionId, debug, onFlag: () => playMistakeChime() });
       const offInk = watchInk(editor, (pageId, bbox) => checks.markDirty(pageId, bbox), checks.poke);
+      window.addEventListener("online", checks.retryPending);
 
       return () => {
         disposed = true;
         sync?.dispose();
         offInk();
+        window.removeEventListener("online", checks.retryPending);
         checks.dispose();
         offPalm();
         editorStore.set(null);
@@ -92,6 +95,7 @@ export default function NotebookCanvas({ sessionId, debug }: { sessionId: string
         <Tldraw persistenceKey={`notebook-${sessionId}`} components={components} onMount={onMount} />
         <ExportPreview />
         <BusyToast />
+        <OfflineBanner />
         {layout === "tablet" && <TutorFeed />}
         {layout === "phone" && <PhoneStart />}
         <VoiceControls sessionId={sessionId} />

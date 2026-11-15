@@ -211,7 +211,10 @@ export class TutorSession {
         },
         (event) => {
           if (event.kind === "tool") {
-            if (first) mark("speech_end → first tool call", this.speechEndAt);
+            if (first) {
+              mark("speech_end → first tool call", this.speechEndAt);
+              statusMessage.set(null); // the tutor is answering again: drop any old error
+            }
             first = false;
             renderToolCall(event.call, ctx);
           } else if (event.event.type === "lines") {
