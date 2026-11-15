@@ -1,12 +1,15 @@
 """LLM client. Default: Gemini (free tier). Alt: Claude. Selected by LLM_PROVIDER."""
 
+import asyncio
 import json
-from collections.abc import AsyncIterator
+import re
+from collections.abc import AsyncIterator, Callable
 from typing import Any, Protocol
 
 import httpx
 
 from app.config import Settings
+from app.logs import log_event
 from app.providers import ProviderError, ProviderNotConfiguredError
 from app.providers.gemini import GeminiClient, StepAssembler, user_input
 
@@ -33,22 +36,81 @@ class LLMClient(Protocol):
         ...
 
 
+# Free-tier models get overloaded ("high demand" 503s, or a stream that never starts).
+# Before anything has streamed, one retry on a fallback model is safe: no duplicate output.
+FIRST_EVENT_TIMEOUT_S = 6.0
+_RETRYABLE = re.compile(r"HTTP (429|500|502|503|504)\b")
+
+
+class _NoFirstEvent(ProviderError):
+    pass
+
+
+async def _with_deadline(events: AsyncIterator[JSON], seconds: float) -> AsyncIterator[JSON]:
+    """Pass events through, failing if the first one doesn't arrive within `seconds`."""
+    it = events.__aiter__()
+    try:
+        first = await asyncio.wait_for(it.__anext__(), seconds)
+    except StopAsyncIteration:
+        return
+    except (TimeoutError, httpx.TimeoutException) as e:
+        raise _NoFirstEvent(f"no response within {seconds:.0f} s") from e
+    yield first
+    async for event in it:
+        yield event
+
+
 class GeminiLLM:
-    def __init__(self, client: GeminiClient) -> None:
+    def __init__(
+        self,
+        client: GeminiClient,
+        fallbacks: dict[str, str] | None = None,
+        first_event_timeout_s: float = FIRST_EVENT_TIMEOUT_S,
+    ) -> None:
         self.client = client
+        self.fallbacks = fallbacks or {}
+        self.first_event_timeout_s = first_event_timeout_s
+
+    async def _events(self, model: str, make_body: Callable[[str], JSON]) -> AsyncIterator[JSON]:
+        """Stream a request; on overload/timeout before the first event, retry once on the
+        model's fallback (if it has one)."""
+        started = False
+        try:
+            async for event in _with_deadline(
+                self.client.events(make_body(model)), self.first_event_timeout_s
+            ):
+                started = True
+                yield event
+            return
+        except ProviderError as e:
+            fallback = self.fallbacks.get(model)
+            retryable = isinstance(e, _NoFirstEvent) or bool(_RETRYABLE.search(str(e)))
+            if started or not fallback or not retryable:
+                raise
+            log_event("model_fallback", model=model, fallback=fallback, reason=str(e)[:120])
+        async for event in _with_deadline(
+            self.client.events(make_body(fallback)), self.first_event_timeout_s
+        ):
+            yield event
 
     async def complete_json(
         self, *, system: str, user: str, model: str, schema: JSON, image_webp: bytes | None = None
     ) -> JSON:
-        body: JSON = {
-            "model": model,
-            "system_instruction": system,
-            "input": user_input(user, image_webp),
-            "response_format": {"type": "text", "mime_type": "application/json", "schema": schema},
-            "generation_config": {"thinking_level": "minimal"},
-        }
+        def body(m: str) -> JSON:
+            return {
+                "model": m,
+                "system_instruction": system,
+                "input": user_input(user, image_webp),
+                "response_format": {
+                    "type": "text",
+                    "mime_type": "application/json",
+                    "schema": schema,
+                },
+                "generation_config": {"thinking_level": "minimal"},
+            }
+
         asm = StepAssembler()
-        async for event in self.client.events(body):
+        async for event in self._events(model, body):
             asm.feed(event)
         text = "".join(asm.text).strip()
         try:
@@ -68,17 +130,19 @@ class GeminiLLM:
         image_webp: bytes | None,
         tools: list[JSON],
     ) -> AsyncIterator[JSON]:
-        body: JSON = {
-            "model": model,
-            "system_instruction": system,
-            "input": user_input(user, image_webp),
-            "tools": [{"type": "function", **t} for t in tools],
-            # "any": the model must answer through tools, never as free text.
-            "generation_config": {"tool_choice": "any", "thinking_level": "minimal"},
-        }
+        def body(m: str) -> JSON:
+            return {
+                "model": m,
+                "system_instruction": system,
+                "input": user_input(user, image_webp),
+                "tools": [{"type": "function", **t} for t in tools],
+                # "any": the model must answer through tools, never as free text.
+                "generation_config": {"tool_choice": "any", "thinking_level": "minimal"},
+            }
+
         asm = StepAssembler()
         emitted = False
-        async for event in self.client.events(body):
+        async for event in self._events(model, body):
             call = asm.feed(event)
             if call is not None:
                 emitted = True
@@ -141,8 +205,22 @@ def make_llm(settings: Settings, http: httpx.AsyncClient) -> LLMClient:
         case "fake":
             return demo_llm()
         case "gemini":
-            return GeminiLLM(GeminiClient(http, settings.gemini_api_key))
+            fallbacks = {}
+            if settings.agent_fallback_model:
+                fallbacks[settings.agent_model_name()] = settings.agent_fallback_model
+            if settings.ocr_fallback_model:
+                fallbacks.setdefault(settings.ocr_model_name(), settings.ocr_fallback_model)
+            return GeminiLLM(GeminiClient(http, settings.gemini_api_key), fallbacks)
         case _:
             raise ProviderNotConfiguredError(
                 f"LLM provider '{settings.llm_provider}' is not wired yet"
             )
+
+
+def make_gate_llm(settings: Settings, http: httpx.AsyncClient, main: LLMClient) -> LLMClient:
+    """The gate's classifier: Groq when configured (fastest), else the main LLM."""
+    if settings.llm_provider != "fake" and settings.gate_uses_groq():
+        from app.providers.groq_llm import GroqLLM
+
+        return GroqLLM(http, settings.groq_api_key)
+    return main

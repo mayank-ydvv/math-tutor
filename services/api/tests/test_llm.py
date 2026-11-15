@@ -144,3 +144,110 @@ async def test_gemini_json_and_errors() -> None:
     broken = GeminiLLM(GeminiClient(mock_http(lambda r: httpx.Response(200, content=err)), "k"))
     with pytest.raises(ProviderError, match="boom"):
         await broken.complete_json(system="", user="", model="m", schema={})
+
+
+async def test_unsupported_thinking_level_is_retried_once_and_remembered() -> None:
+    sent: list[str] = []
+    rejection = {
+        "error": {
+            "message": "Thinking level THINKING_LEVEL_MINIMAL is not supported for this model."
+        }
+    }
+    ok = sse(
+        {"event_type": "step.delta", "index": 0, "delta": {"type": "text", "text": '{"ask": true}'}}
+    )
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        level = json.loads(req.content)["generation_config"]["thinking_level"]
+        sent.append(level)
+        if level == "minimal":
+            return httpx.Response(400, json=rejection)
+        return httpx.Response(200, content=ok)
+
+    llm = GeminiLLM(GeminiClient(mock_http(handler), "k"))
+    assert await llm.complete_json(system="", user="", model="big", schema={}) == {"ask": True}
+    assert await llm.complete_json(system="", user="", model="big", schema={}) == {"ask": True}
+    assert sent == ["minimal", "low", "low"]  # second call goes straight to the level that works
+
+
+async def test_other_400s_are_not_retried() -> None:
+    calls: list[int] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(400, json={"error": {"message": "bad request"}})
+
+    llm = GeminiLLM(GeminiClient(mock_http(handler), "k"))
+    with pytest.raises(ProviderError, match="400"):
+        await llm.complete_json(system="", user="", model="m", schema={})
+    assert calls == [1]
+
+
+def _speak_stream(text: str) -> bytes:
+    return sse(
+        {
+            "event_type": "step.start",
+            "index": 0,
+            "step": {
+                "type": "function_call",
+                "name": "speak",
+                "id": "a",
+                "arguments": {"text": text},
+            },
+        },
+        {"event_type": "step.stop", "index": 0},
+    )
+
+
+async def test_overloaded_model_falls_back_before_anything_streams() -> None:
+    models: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        model = json.loads(req.content)["model"]
+        models.append(model)
+        if model == "primary":
+            return httpx.Response(503, json={"error": {"message": "high demand"}})
+        return httpx.Response(200, content=_speak_stream("from fallback"))
+
+    llm = GeminiLLM(GeminiClient(mock_http(handler), "k"), fallbacks={"primary": "backup"})
+    calls = [
+        c
+        async for c in llm.stream_tool_calls(
+            system="", user="", model="primary", image_webp=None, tools=[]
+        )
+    ]
+    assert calls == [{"tool": "speak", "text": "from fallback"}]
+    assert models == ["primary", "backup"]
+
+
+async def test_no_fallback_without_one_configured() -> None:
+    llm = GeminiLLM(GeminiClient(mock_http(lambda r: httpx.Response(503, text="busy")), "k"))
+    with pytest.raises(ProviderError, match="503"):
+        [
+            c
+            async for c in llm.stream_tool_calls(
+                system="", user="", model="m", image_webp=None, tools=[]
+            )
+        ]
+
+
+async def test_a_stream_that_never_starts_times_out_and_falls_back() -> None:
+    import asyncio
+
+    class Slow(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+            if json.loads(request.content)["model"] == "primary":
+                await asyncio.sleep(5)
+            return httpx.Response(200, content=_speak_stream("quick"))
+
+    http = httpx.AsyncClient(transport=Slow())
+    llm = GeminiLLM(
+        GeminiClient(http, "k"), fallbacks={"primary": "backup"}, first_event_timeout_s=0.2
+    )
+    calls = [
+        c
+        async for c in llm.stream_tool_calls(
+            system="", user="", model="primary", image_webp=None, tools=[]
+        )
+    ]
+    assert calls == [{"tool": "speak", "text": "quick"}]
