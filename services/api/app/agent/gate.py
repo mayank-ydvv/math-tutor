@@ -34,6 +34,11 @@ ask = true only when the latest sentence is a question or request the tutor shou
 asking how/why/what about the math, asking to check, explain, graph, finish or hint.
 ask = false for: thinking aloud, frustration, reading the problem out loud, talking to
 someone else in the room or on the phone, singing, counting, small talk, unclear fragments.
+Reading a problem or worksheet aloud sounds like a command ("find ...", "solve ...",
+"evaluate ...", "prove that ...") but is NOT a request to the tutor: answer false unless the
+student also addresses the tutor ("can you ...", "help me ...", "how do I ...", "tutor, ...").
+A question about the student's own work or next step ("is this right?", "does this look
+ok?", "what now?") IS meant for the tutor, even without saying "tutor".
 When unsure, answer false.
 
 Examples:
@@ -45,6 +50,8 @@ Examples:
 "how do I start the first problem" -> {"ask": true}
 "can you check my last line" -> {"ask": true}
 "what's for dinner" -> {"ask": false}
+"evaluate the integral of x squared from zero to two" -> {"ask": false}
+"can you help me evaluate this integral" -> {"ask": true}
 """
 GATE_SCHEMA: dict[str, Any] = {
     "type": "object",

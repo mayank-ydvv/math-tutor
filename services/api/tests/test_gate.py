@@ -1,5 +1,5 @@
+import asyncio
 import json
-import os
 from pathlib import Path
 from typing import Any
 
@@ -8,10 +8,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.agent.gate import classify, gate_user_message, rule_decision
+from app.config import Settings
 from app.deps import Providers
 from app.providers import ProviderError
 from app.providers.gemini import GeminiClient
-from app.providers.llm import FakeLLM, GeminiLLM
+from app.providers.llm import FakeLLM, GeminiLLM, make_gate_llm
 from app.providers.stt import FakeSTT
 from app.routes.audio import BYTES_PER_SECOND
 
@@ -106,20 +107,21 @@ async def test_model_failure_means_no() -> None:
 
 @pytest.mark.live
 async def test_live_gate_meets_the_acceptance_bar() -> None:
-    key = os.environ.get("GEMINI_API_KEY")
-    if not key:
-        pytest.skip("set GEMINI_API_KEY to run the live gate test")
-    model = os.environ.get("GATE_MODEL") or "gemini-3.5-flash-lite"
+    # The same gate the server would use, from .env: Groq when a key is set, else Gemini.
+    settings = Settings()
+    if not (settings.groq_api_key or settings.gemini_api_key):
+        pytest.skip("set GROQ_API_KEY or GEMINI_API_KEY to run the live gate test")
+    model = settings.gate_model_name()
     async with httpx.AsyncClient(timeout=30) as http:
-        llm = GeminiLLM(GeminiClient(http, key))
-        fp = [
-            f["text"]
-            for f in NON_QUESTIONS
-            if (await classify(llm, model, f["text"], f["recent"])).ask
-        ]
-        tp = [
-            f["text"] for f in QUESTIONS if (await classify(llm, model, f["text"], f["recent"])).ask
-        ]
+        llm = make_gate_llm(settings, http, GeminiLLM(GeminiClient(http, settings.gemini_api_key)))
+        print(f"live gate: {type(llm).__name__} {model}")
+
+        async def decide(f: dict[str, Any]) -> bool:
+            await asyncio.sleep(0.5)  # real speech is never 20 sentences a second
+            return (await classify(llm, model, f["text"], f["recent"])).ask
+
+        fp = [f["text"] for f in NON_QUESTIONS if await decide(f)]
+        tp = [f["text"] for f in QUESTIONS if await decide(f)]
     assert fp == [], f"answered background speech: {fp}"
     assert len(tp) >= 9, (
         f"missed questions: {[f['text'] for f in QUESTIONS if f['text'] not in tp]}"
@@ -174,3 +176,28 @@ def test_gate_sees_earlier_sentences_on_the_same_connection(
             ws.send_json({"type": "speech_end", "mode": "auto"})
             ws.receive_json(), ws.receive_json()
     assert '"so x equals minus two"' in llm.last_user
+
+
+def test_push_to_talk_stop_needs_no_model(client: TestClient, fakes: Providers) -> None:
+    class Exploding(FakeLLM):
+        async def complete_json(self, **kw: Any) -> dict[str, Any]:
+            raise AssertionError("push-to-talk must not call the gate model")
+
+    fakes.llm = Exploding()
+    fakes.stt = FakeSTT("stop")
+    with client.websocket_connect("/audio?sessionId=s") as ws:
+        ws.send_bytes(SPEECH)
+        ws.send_json({"type": "speech_end", "mode": "ptt"})
+        msgs = [ws.receive_json() for _ in range(3)]
+    assert {"type": "command", "name": "stop"} in msgs and msgs[-1] == {
+        "type": "gate",
+        "ask": False,
+    }
+
+
+def test_auto_mode_uses_the_dedicated_gate_classifier(client: TestClient, fakes: Providers) -> None:
+    gate = FakeLLM(json_reply={"ask": True})
+    fakes.gate_llm = gate
+    fakes.llm = FakeLLM(json_reply={"ask": False})
+    assert run_auto(client, fakes, "why is this negative")[-1] == {"type": "gate", "ask": True}
+    assert "why is this negative" in gate.last_user
