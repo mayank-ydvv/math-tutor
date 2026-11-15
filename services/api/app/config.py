@@ -33,6 +33,12 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     gate_model: str = ""
     agent_model: str = ""
+    # Used when the agent model is overloaded or doesn't start answering in time.
+    agent_fallback_model: str = "gemini-3.1-flash-lite"
+    # The intent gate runs on every sentence, so it gets the fastest classifier available:
+    # Groq when a key is set ("auto"), else the main LLM provider.
+    gate_provider: Literal["auto", "groq", "llm"] = "auto"
+    ocr_fallback_model: str = "gemini-3.5-flash-lite"
 
     ocr_provider: Literal["gemini", "mathpix", "fake"] = "gemini"
     ocr_model: str = ""
@@ -59,19 +65,32 @@ class Settings(BaseSettings):
     def agent_model_name(self) -> str:
         return self.agent_model or _DEFAULT_MODELS[self.llm_provider][0]
 
+    def gate_uses_groq(self) -> bool:
+        return self.gate_provider == "groq" or (
+            self.gate_provider == "auto" and bool(self.groq_api_key)
+        )
+
     def gate_model_name(self) -> str:
-        return self.gate_model or _DEFAULT_MODELS[self.llm_provider][1]
+        if self.gate_model:
+            return self.gate_model
+        return GROQ_GATE_MODEL if self.gate_uses_groq() else _DEFAULT_MODELS[self.llm_provider][1]
 
     def ocr_model_name(self) -> str:
-        return self.ocr_model or _DEFAULT_MODELS["gemini"][0]
+        return self.ocr_model or GEMINI_OCR_MODEL
 
 
+# Measured Nov 2026 from India on the free tier (time to the agent's first tool call):
+# 3.5-flash-lite 1.26 s, 3.1-flash-lite 1.12 s, 4-hydrogen 3.7 s, 3.8-flash 3.9 s (2/3 timed
+# out), 3.6-flash 6.4 s. The voice path needs the lite models to fit the 2.5 s budget.
 _DEFAULT_MODELS: dict[str, tuple[str, str]] = {
-    # provider: (agent / OCR model, gate model)
-    "gemini": ("gemini-3.8-flash", "gemini-3.5-flash-lite"),
+    # provider: (agent model, gate model when the gate uses this provider)
+    "gemini": ("gemini-3.5-flash-lite", "gemini-3.5-flash-lite"),
     "anthropic": ("", ""),  # filled in when the Claude provider is wired
     "fake": ("fake-agent", "fake-gate"),
 }
+GROQ_GATE_MODEL = "openai/gpt-oss-20b"
+# Handwriting OCR runs after a pen pause, off the voice path, so accuracy wins over speed.
+GEMINI_OCR_MODEL = "gemini-3.8-flash"
 
 
 @lru_cache(maxsize=1)

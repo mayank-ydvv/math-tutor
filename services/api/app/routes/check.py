@@ -117,7 +117,7 @@ async def check(
         if was_flagged:
             cleared.append(ln.id)
 
-    model = providers.settings.gate_model_name()
+    model = providers.settings.agent_model_name()  # notes: the fast model the agent uses
     with timed("check_notes", mistakes=len(flagged)):
         notes = await asyncio.gather(
             *(

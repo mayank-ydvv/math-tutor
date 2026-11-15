@@ -17,8 +17,12 @@ def test_defaults_are_free_tier() -> None:
         "gemini",
         "browser",
     )
-    assert s.agent_model_name() == "gemini-3.8-flash"
-    assert s.gate_model_name() == "gemini-3.5-flash-lite"
+    assert s.agent_model_name() == "gemini-3.5-flash-lite"
+    assert s.ocr_model_name() == "gemini-3.8-flash"
+    assert s.gate_model_name() == "gemini-3.5-flash-lite"  # no Groq key: the gate uses Gemini
+    with_groq = Settings(_env_file=None, groq_api_key="gk")
+    assert with_groq.gate_uses_groq() and with_groq.gate_model_name() == "openai/gpt-oss-20b"
+    assert not Settings(_env_file=None, groq_api_key="gk", gate_provider="llm").gate_uses_groq()
     assert Settings(_env_file=None, agent_model="x").agent_model_name() == "x"
 
 
