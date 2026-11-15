@@ -14,6 +14,9 @@ if (existsSync(rootEnv)) {
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Dev only: let other hosts load the dev bundle (127.0.0.1, or a phone on your Wi-Fi via
+  // DEV_ALLOWED_ORIGINS=192.168.1.20,...). Production builds ignore this.
+  allowedDevOrigins: ["127.0.0.1", ...(process.env.DEV_ALLOWED_ORIGINS ?? "").split(",").filter(Boolean)],
   async headers() {
     return [
       {
