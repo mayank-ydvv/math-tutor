@@ -47,6 +47,7 @@ async def test_groq_errors() -> None:
         await junk.complete_json(system="", user="", model="m", schema={})
 
 
+@pytest.mark.usefixtures("default_env")
 def test_gate_uses_groq_only_when_a_key_is_set() -> None:
     http = mock_http(lambda r: httpx.Response(500))
     main = FakeLLM()

@@ -9,6 +9,7 @@ from app.providers.stt import FakeSTT, make_stt
 from tests.helpers import mock_http
 
 
+@pytest.mark.usefixtures("default_env")
 def test_defaults_are_free_tier() -> None:
     s = Settings(_env_file=None)
     assert (s.stt_provider, s.llm_provider, s.ocr_provider, s.tts_provider) == (

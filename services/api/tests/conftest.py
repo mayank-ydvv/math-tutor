@@ -12,6 +12,13 @@ from app.providers.stt import FakeSTT
 
 
 @pytest.fixture
+def default_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Hide provider choices from the shell or CI, so a test sees the shipped defaults."""
+    for k in ("STT_PROVIDER", "LLM_PROVIDER", "OCR_PROVIDER", "TTS_PROVIDER", "GATE_PROVIDER"):
+        monkeypatch.delenv(k, raising=False)
+
+
+@pytest.fixture
 def fakes() -> Providers:
     settings = Settings(
         _env_file=None, stt_provider="fake", llm_provider="fake", ocr_provider="fake"
