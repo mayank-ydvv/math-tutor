@@ -2,9 +2,12 @@ import { speak } from "@/lib/audio/tts";
 import { addEntry } from "@/lib/conversation";
 import type { BBox } from "@/lib/coords";
 import { estimateWidth, placeBelow } from "@/lib/handwriting";
-import { lineBBox, mergeLines, removeLines } from "@/lib/lines";
+import { lineBBox, mergeLines, pageLines, removeLines } from "@/lib/lines";
 import { mistakeMarkId, putMark, removeMarksWhere, tutorMarks } from "@/lib/tutorStore";
+import { markFootprint, placeGraph } from "./placement";
 import type { CheckResponse, ToolCall } from "./schema";
+
+export { placeGraph } from "./placement";
 
 export interface RenderContext {
   pageId: string;
@@ -114,20 +117,14 @@ function writeHandwriting(afterLineId: string, latex: string, ctx: RenderContext
   return true;
 }
 
-/** Graph size on the page, page units across (height keeps a 4:3 shape in world space). */
-const GRAPH_W = 360;
-
-/** Beside the line if it fits on the right, otherwise just below it. O(1). */
-export function placeGraph(anchor: BBox, pageAspect = 297 / 210): BBox {
-  const h = Math.round((GRAPH_W * 0.75) / pageAspect);
-  const gap = 16;
-  if (anchor[2] + gap + GRAPH_W <= 1000) {
-    const y0 = Math.max(0, Math.min(1000 - h, anchor[1] - Math.round(h / 3)));
-    return [anchor[2] + gap, y0, anchor[2] + gap + GRAPH_W, y0 + h];
+/** Everything already on the page: the student's lines and the tutor's marks. O(L + A). */
+function pageObstacles(pageId: string, pageAspect: number): BBox[] {
+  const out: BBox[] = [];
+  for (const line of pageLines.get().get(pageId)?.values() ?? []) out.push(line.bbox);
+  for (const m of tutorMarks.get().values()) {
+    if (m.pageId === pageId) out.push(...markFootprint(m, pageAspect));
   }
-  const x0 = Math.max(0, Math.min(1000 - GRAPH_W, anchor[0]));
-  const y0 = Math.min(1000 - h, anchor[3] + gap);
-  return [x0, y0, x0 + GRAPH_W, y0 + h];
+  return out;
 }
 
 function drawGraph(nearLineId: string, expr: string, xRange: [number, number] | undefined, ctx: RenderContext): boolean {
@@ -136,11 +133,12 @@ function drawGraph(nearLineId: string, expr: string, xRange: [number, number] | 
     console.warn("dropped graph for unknown line", nearLineId);
     return false;
   }
+  const aspect = ctx.pageAspect ?? 297 / 210;
   putMark({
     id: `gr-${ctx.pageId}-${nearLineId}-${anchoredCount(ctx.pageId, "graph", nearLineId)}`,
     kind: "graph",
     pageId: ctx.pageId,
-    bbox: placeGraph(anchor, ctx.pageAspect),
+    bbox: placeGraph(anchor, aspect, pageObstacles(ctx.pageId, aspect)),
     expr,
     ...(xRange ? { xRange } : {}),
     anchor: nearLineId,

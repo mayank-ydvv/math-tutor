@@ -2,13 +2,11 @@
 
 import { bboxToWorldRect } from "@/lib/coords";
 import { useStore } from "@/lib/store";
+import { CIRCLE_PAD, NOTE_GAP, noteBesideCircle } from "@/lib/tools/placement";
 import { tutorLayerVisible, tutorMarks, type TutorMark } from "@/lib/tutorStore";
 import { GraphMark } from "./GraphMark";
 import { HandwritingMark } from "./HandwritingMark";
 import { notebookPages } from "./notebook";
-
-/** Extra room around a circled line, world units. */
-const CIRCLE_PAD = 14;
 
 function Mark({ mark, page }: { mark: TutorMark; page: { x: number; y: number; w: number; h: number } }) {
   const r = bboxToWorldRect(mark.bbox, page);
@@ -25,7 +23,7 @@ function Mark({ mark, page }: { mark: TutorMark; page: { x: number; y: number; w
   const y = r.y - CIRCLE_PAD;
   const w = r.w + 2 * CIRCLE_PAD;
   const h = r.h + 2 * CIRCLE_PAD;
-  const noteRight = r.x + r.w + 220 < page.x + page.w;
+  const noteRight = noteBesideCircle(mark.bbox); // the rule graph placement uses too
   return (
     <>
       <svg className="tutor-mistake" style={{ left: x, top: y, width: w, height: h }} viewBox={`0 0 ${w} ${h}`}>
@@ -33,7 +31,7 @@ function Mark({ mark, page }: { mark: TutorMark; page: { x: number; y: number; w
       </svg>
       <p
         className="tutor-note"
-        style={noteRight ? { left: x + w + 8, top: r.y } : { left: r.x, top: y + h + 4 }}
+        style={noteRight ? { left: x + w + NOTE_GAP, top: r.y } : { left: r.x, top: y + h + 4 }}
         role="note"
       >
         {mark.note}
