@@ -1,4 +1,5 @@
 import json
+from collections.abc import AsyncIterator
 
 import httpx
 import pytest
@@ -251,3 +252,73 @@ async def test_a_stream_that_never_starts_times_out_and_falls_back() -> None:
         )
     ]
     assert calls == [{"tool": "speak", "text": "quick"}]
+
+
+class _Trickle(httpx.AsyncBaseTransport):
+    """Per model: send some SSE bytes, then (optionally) go quiet with the stream open."""
+
+    def __init__(self, scripts: dict[str, tuple[bytes, bool]]) -> None:
+        self.scripts = scripts
+        self.models: list[str] = []
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        import asyncio
+
+        model = json.loads(request.content)["model"]
+        self.models.append(model)
+        head, hang = self.scripts[model]
+
+        async def body() -> AsyncIterator[bytes]:
+            yield head
+            if hang:
+                await asyncio.sleep(30)
+
+        return httpx.Response(200, content=body())
+
+
+_BOOKKEEPING = sse(
+    {"event_type": "interaction.created", "interaction": {}},
+    {"event_type": "interaction.status_update", "status": "in_progress"},
+    {"event_type": "step.start", "index": 0, "step": {"type": "thought"}},
+)
+
+
+async def test_bookkeeping_events_alone_do_not_count_as_a_response() -> None:
+    # Gemini can open the stream and send "created" at once, then never answer.
+    t = _Trickle({"primary": (_BOOKKEEPING, True), "backup": (_speak_stream("rescued"), False)})
+    llm = GeminiLLM(
+        GeminiClient(httpx.AsyncClient(transport=t), "k"),
+        fallbacks={"primary": "backup"},
+        first_event_timeout_s=0.2,
+    )
+    calls = [
+        c
+        async for c in llm.stream_tool_calls(
+            system="", user="", model="primary", image_webp=None, tools=[]
+        )
+    ]
+    assert calls == [{"tool": "speak", "text": "rescued"}]
+    assert t.models == ["primary", "backup"]
+
+
+async def test_a_stream_that_stalls_mid_answer_fails_instead_of_hanging() -> None:
+    head = _speak_stream("first part") + sse(
+        {
+            "event_type": "step.start",
+            "index": 1,
+            "step": {"type": "function_call", "name": "highlight", "id": "b", "arguments": {}},
+        }
+    )
+    t = _Trickle({"m": (head, True)})
+    llm = GeminiLLM(
+        GeminiClient(httpx.AsyncClient(transport=t), "k"),
+        first_event_timeout_s=1,
+        stall_timeout_s=0.2,
+    )
+    got: list[dict[str, object]] = []
+    with pytest.raises(ProviderError, match="stalled"):
+        async for c in llm.stream_tool_calls(
+            system="", user="", model="m", image_webp=None, tools=[]
+        ):
+            got.append(c)
+    assert got == [{"tool": "speak", "text": "first part"}]  # what arrived was kept

@@ -1,6 +1,7 @@
 """LLM client. Default: Gemini (free tier). Alt: Claude. Selected by LLM_PROVIDER."""
 
 import asyncio
+import contextlib
 import json
 import re
 from collections.abc import AsyncIterator, Callable
@@ -39,6 +40,9 @@ class LLMClient(Protocol):
 # Free-tier models get overloaded ("high demand" 503s, or a stream that never starts).
 # Before anything has streamed, one retry on a fallback model is safe: no duplicate output.
 FIRST_EVENT_TIMEOUT_S = 6.0
+# Once output has started, each further piece must arrive within this. A stream can stay
+# open with no output (bookkeeping events only), which no HTTP read timeout catches.
+STALL_TIMEOUT_S = 10.0
 _RETRYABLE = re.compile(r"HTTP (429|500|502|503|504)\b")
 
 
@@ -46,18 +50,45 @@ class _NoFirstEvent(ProviderError):
     pass
 
 
-async def _with_deadline(events: AsyncIterator[JSON], seconds: float) -> AsyncIterator[JSON]:
-    """Pass events through, failing if the first one doesn't arrive within `seconds`."""
+def is_output(event: JSON) -> bool:
+    """A tool call or text starting or growing; not bookkeeping (created, status, thought)."""
+    kind = event.get("event_type")
+    if kind == "step.start":
+        return (event.get("step") or {}).get("type") != "thought"
+    if kind == "step.delta":
+        return (event.get("delta") or {}).get("type") in ("arguments_delta", "text")
+    return False
+
+
+async def _with_deadline(
+    events: AsyncIterator[JSON], first_s: float, stall_s: float = STALL_TIMEOUT_S
+) -> AsyncIterator[JSON]:
+    """Pass events through. Fail if no output arrives within `first_s`, or if output stops
+    for `stall_s`. Bookkeeping events pass through but never reset the clock. O(1) per event.
+    """
     it = events.__aiter__()
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + first_s
+    started = False
     try:
-        first = await asyncio.wait_for(it.__anext__(), seconds)
-    except StopAsyncIteration:
-        return
-    except (TimeoutError, httpx.TimeoutException) as e:
-        raise _NoFirstEvent(f"no response within {seconds:.0f} s") from e
-    yield first
-    async for event in it:
-        yield event
+        while True:
+            try:
+                event = await asyncio.wait_for(it.__anext__(), max(deadline - loop.time(), 0))
+            except StopAsyncIteration:
+                return
+            except (TimeoutError, httpx.TimeoutException) as e:
+                if not started:
+                    raise _NoFirstEvent(f"no response within {first_s:.0f} s") from e
+                raise ProviderError(f"model stalled for {stall_s:.0f} s mid-answer") from e
+            if is_output(event):
+                started = True
+                deadline = loop.time() + stall_s
+            yield event
+    finally:
+        aclose = getattr(it, "aclose", None)
+        if aclose is not None:
+            with contextlib.suppress(Exception):
+                await aclose()  # close the HTTP stream now, not at garbage collection
 
 
 class GeminiLLM:
@@ -66,10 +97,12 @@ class GeminiLLM:
         client: GeminiClient,
         fallbacks: dict[str, str] | None = None,
         first_event_timeout_s: float = FIRST_EVENT_TIMEOUT_S,
+        stall_timeout_s: float = STALL_TIMEOUT_S,
     ) -> None:
         self.client = client
         self.fallbacks = fallbacks or {}
         self.first_event_timeout_s = first_event_timeout_s
+        self.stall_timeout_s = stall_timeout_s
 
     async def _events(self, model: str, make_body: Callable[[str], JSON]) -> AsyncIterator[JSON]:
         """Stream a request; on overload/timeout before the first event, retry once on the
@@ -77,9 +110,11 @@ class GeminiLLM:
         started = False
         try:
             async for event in _with_deadline(
-                self.client.events(make_body(model)), self.first_event_timeout_s
+                self.client.events(make_body(model)),
+                self.first_event_timeout_s,
+                self.stall_timeout_s,
             ):
-                started = True
+                started = started or is_output(event)  # bookkeeping alone is safe to retry
                 yield event
             return
         except ProviderError as e:
@@ -89,7 +124,9 @@ class GeminiLLM:
                 raise
             log_event("model_fallback", model=model, fallback=fallback, reason=str(e)[:120])
         async for event in _with_deadline(
-            self.client.events(make_body(fallback)), self.first_event_timeout_s
+            self.client.events(make_body(fallback)),
+            self.first_event_timeout_s,
+            self.stall_timeout_s,
         ):
             yield event
 
