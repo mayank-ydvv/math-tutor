@@ -1,14 +1,53 @@
-# Notebook Tutor: an AI math tutor in your notebook
+# Notebook Tutor: an AI math tutor that lives in your notebook
 
-Write math on a canvas, or photograph paper homework, and ask questions out loud. The tutor answers only when you are talking to it. It gives Socratic hints by voice and acts on the page: it circles mistakes, writes the next line in handwriting, and draws graphs. It ships as one installable PWA for tablets, laptops and phones.
+[![CI](https://github.com/mayank-ydvv/math-tutor/actions/workflows/ci.yml/badge.svg)](https://github.com/mayank-ydvv/math-tutor/actions/workflows/ci.yml)
+
+Write math on a digital page, or photograph paper homework, and talk to it. The tutor listens all the time but **only answers when you're actually asking it something**. It replies by voice with Socratic hints instead of answers, and it **works on the page itself**: it circles the wrong step, writes the next line in handwriting, and draws graphs beside your work.
+
+It's one installable PWA for tablet + stylus, laptop + keyboard, and phone + camera. It runs on free-tier models by default.
+
+## What it does
+
+- **Answers only when you're asking.** An on-device VAD hears speech, Groq Whisper transcribes it, and a fast intent gate decides whether you're talking to the tutor. "Mom, I'll be down in five minutes" gets no reply; "why is this negative?" does. Say "stop" to silence it, or "hey tutor" to be sure.
+- **Hints, not answers.** The agent replies through tools only: `speak`, `highlight`, `mark_mistake`, `write_handwriting` and `draw_graph`. In exam-practice mode it only gives hints.
+- **Catches mistakes as you write.** Pause for 2 seconds and the changed area is read by OCR into LaTeX lines, and each new step is checked against the one before it with SymPy. A wrong step gets a red circle and a short note.
+- **Never guesses positions.** Every page line gets an id and a bounding box. The model can only point at line ids; the client turns those into page coordinates. Graphs are placed so they don't cover your writing or the tutor's own notes.
+- **Writes like you.** The "finish this for me" line is drawn in a handwriting font (bring your own via Calligraphr), in your pen colour, under your last line.
+- **Roast mode** (0–3) for students who want to be teased about silly mistakes, with a blocklist filter.
+- **Syncs across devices** with Supabase (optional): sessions, pages, ink and tutor marks.
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph Browser["Next.js PWA (apps/web)"]
+    C[tldraw canvas<br/>+ tutor layer]
+    V[VAD / push-to-talk]
+  end
+  subgraph API["FastAPI (services/api)"]
+    A["/audio (WebSocket)"]
+    G[intent gate]
+    K["/ask (SSE)"]
+    H["/check"]
+  end
+  V -- speech --> A --> STT[Groq Whisper] --> G
+  G -- "is it a question?" --> V
+  C -- snapshot + line ids --> K --> LLM[Gemini agent<br/>tool calls] --> C
+  C -- changed region --> H --> OCR[Gemini OCR] --> S[SymPy check] --> C
+  C <-. optional sync .-> DB[(Supabase)]
+```
+
+- **Free by default:** Gemini (`gemini-3.5-flash-lite`, falling back to `gemini-3.1-flash-lite` when it is overloaded or doesn't start answering within 6 s), Groq for speech-to-text and the gate, and browser `speechSynthesis` for the voice. Every provider sits behind one interface chosen by an env var; only free ones are on by default.
+- **Speculative answering:** when a transcript reads like a question, `/ask` starts in parallel with the gate. Its answer is held until the gate agrees, and dropped if it doesn't.
+- **Tested offline:** CI runs ESLint, `tsc --strict` and Vitest for the web app, ruff, `mypy --strict` and pytest for the API, and a Playwright smoke test against a mocked API. No test calls a real provider.
 
 | Part | Path | Stack |
 |---|---|---|
-| Web app (PWA) | `apps/web` | Next.js (App Router), TypeScript strict |
-| API | `services/api` | FastAPI, Python 3.11, uv |
-| Database | `supabase/migrations` | Postgres + RLS (Supabase) |
+| Web app (PWA) | `apps/web` | Next.js 16 (App Router), TypeScript strict, tldraw, MathLive, function-plot |
+| API | `services/api` | FastAPI, Python 3.11, uv, SymPy |
+| Database | `supabase/migrations` | Postgres + row-level security (Supabase) |
 
-Design rules, data model and API contracts are in the build spec. Choices the spec left open are in [DECISIONS.md](DECISIONS.md).
+Choices the build spec left open, and why, are in [DECISIONS.md](DECISIONS.md).
 
 ## Setup
 
@@ -90,9 +129,9 @@ PWA check on a production build: `cd apps/web && pnpm build && pnpm exec next st
 |---|---|---|
 | 0 | Scaffold: monorepo, web, API, CI, schema | done |
 | 1 | Canvas, PDF import, paper mode, coordinates | done |
-| 2 | Push-to-talk loop | built; live test needs API keys |
-| 3 | OCR, line ids, mistake flagging | built; live test needs API keys |
-| 4 | Handwriting, graphs, roast mode | built; live test needs API keys |
+| 2 | Push-to-talk loop | done; verified live (hint + highlight) |
+| 3 | OCR, line ids, mistake flagging | done; verified live (mistake circled with a note) |
+| 4 | Handwriting, graphs, roast mode | done; verified live (roast note, graph placed clear of notes) |
 | 5 | Always-on listening | built; gate accuracy test needs a Gemini key |
 | 6 | Cross-device sync | done (verified on local Supabase) |
 | 7 | Hardening | done; latency target needs a run with real keys |
