@@ -11,6 +11,7 @@ import { addEntry, fail, recentStudent, status, statusMessage } from "@/lib/conv
 import { penColorHex } from "@/lib/handwriting";
 import { blobToBase64 } from "@/lib/image";
 import { linesForAsk, mergeLines } from "@/lib/lines";
+import { looksLikeQuestion } from "@/lib/questionLike";
 import { settings } from "@/lib/settings";
 import type { AudioMessage } from "@/lib/tools/schema";
 import { clearHighlights, renderToolCall } from "@/lib/tools/render";
@@ -48,6 +49,8 @@ export class TutorSession {
   /** True between press and release, even while the mic is still opening. */
   private pressed = false;
   private inflight: AbortController | null = null;
+  /** An answer started before the gate replied, waiting for its verdict. */
+  private speculation: { text: string; decide: (ok: boolean) => void } | null = null;
 
   constructor(private readonly sessionId: string) {
     this.socket = new AudioSocket(sessionId, (m) => this.onAudio(m));
@@ -106,6 +109,8 @@ export class TutorSession {
   async pressStart(): Promise<void> {
     this.pressed = true;
     stopSpeaking(); // barge-in
+    this.speculation?.decide(false);
+    this.speculation = null;
     this.inflight?.abort();
     if (listenState.get() === "hearing") this.socket.cancel();
     statusMessage.set(null);
@@ -139,24 +144,41 @@ export class TutorSession {
 
   private onAudio(msg: AudioMessage): void {
     switch (msg.type) {
-      case "final":
+      case "final": {
         mark("speech_end → final transcript", this.speechEndAt);
         this.lastFinal = msg.text;
+        // Always-on: if it reads like a question, start answering now, in parallel with the
+        // gate; the answer is held until the gate agrees (and dropped if it doesn't).
+        const origin = this.pending[0];
+        if (origin?.mode === "auto" && !origin.whileSpeaking && looksLikeQuestion(msg.text)) {
+          this.speculation?.decide(false);
+          let decide!: (ok: boolean) => void;
+          const approved = new Promise<boolean>((resolve) => (decide = resolve));
+          this.speculation = { text: msg.text, decide };
+          void this.runAsk({ transcript: msg.text, recent: recentStudent(3), approved });
+        }
         break;
+      }
       case "command":
         // "stop": silence the tutor and drop whatever it was about to say.
         stopSpeaking();
+        this.speculation?.decide(false);
+        this.speculation = null;
         this.inflight?.abort();
         status.set("idle");
         break;
       case "gate": {
         mark("speech_end → gate", this.speechEndAt);
         const origin = this.pending.shift();
+        const ok = msg.ask && Boolean(this.lastFinal) && !origin?.whileSpeaking;
+        const spec = this.speculation;
+        this.speculation = null;
         // Only addressed sentences enter the transcript; background talk is never kept.
-        if (msg.ask && this.lastFinal && !origin?.whileSpeaking) {
-          addEntry("student", this.lastFinal);
-          void this.runAsk();
-        } else if (status.get() === "transcribing") {
+        if (ok) addEntry("student", this.lastFinal);
+        spec?.decide(ok); // releases (or cancels) the answer already on its way
+        if (ok && !spec) {
+          void this.runAsk({ transcript: this.lastFinal, recent: recentStudent(4).slice(0, -1) });
+        } else if (!ok && status.get() === "transcribing") {
           status.set("idle");
         }
         break;
@@ -177,22 +199,40 @@ export class TutorSession {
     if (!t) return;
     stopSpeaking();
     this.inflight?.abort();
+    const recent = recentStudent(3);
     addEntry("student", t);
-    void this.runAsk();
+    void this.runAsk({ transcript: t, recent });
   }
 
-  private async runAsk(): Promise<void> {
+  /**
+   * Ask the agent and render its tool calls as they stream in. With `approved`, this is a
+   * speculative ask started before the gate answered: events are buffered until it
+   * resolves true, and the request is cancelled if it resolves false.
+   */
+  private async runAsk(opts: { transcript: string; recent: string[]; approved?: Promise<boolean> }): Promise<void> {
     const editor = editorStore.get();
     const page = editor ? currentPage(editor) : null;
-    const [transcript, ...older] = recentStudent(4).reverse();
-    if (!editor || !page || !transcript) return status.set("idle");
+    if (!editor || !page || !opts.transcript) {
+      if (!opts.approved) status.set("idle");
+      return;
+    }
 
-    status.set("thinking");
     const ctrl = new AbortController();
+    this.inflight?.abort();
     this.inflight = ctrl;
+    let live = !opts.approved;
+    const held: Array<() => void> = [];
+    if (live) status.set("thinking");
+    void opts.approved?.then((ok) => {
+      if (!ok) return ctrl.abort();
+      status.set("thinking");
+      live = true;
+      for (const run of held.splice(0)) run();
+    });
+    const later = (run: () => void) => (live ? run() : held.push(run));
     try {
       const snapshot = await blobToBase64((await exportRegion(editor, page.rect)).blob);
-      clearHighlights();
+      later(clearHighlights);
       const ctx = {
         pageId: page.id,
         penColor: penColorHex(editor.getStyleForNextShape(DefaultColorStyle)),
@@ -203,30 +243,33 @@ export class TutorSession {
         {
           sessionId: this.sessionId,
           pageId: page.id,
-          transcript,
-          recentTranscript: older.reverse(),
+          transcript: opts.transcript,
+          recentTranscript: opts.recent,
           snapshot,
           lines: linesForAsk(page.id),
           roastLevel: settings.get().roastLevel,
           examMode: settings.get().examMode,
         },
-        (event) => {
-          if (event.kind === "tool") {
-            if (first) {
-              mark("speech_end → first tool call", this.speechEndAt);
-              statusMessage.set(null); // the tutor is answering again: drop any old error
+        (event) =>
+          later(() => {
+            if (event.kind === "tool") {
+              if (first) {
+                mark("speech_end → first tool call", this.speechEndAt);
+                statusMessage.set(null); // the tutor is answering again: drop any old error
+              }
+              first = false;
+              renderToolCall(event.call, ctx);
+            } else if (event.event.type === "lines") {
+              mergeLines(page.id, event.event.lines);
+            } else if (event.event.type === "error") {
+              fail(event.event.message);
             }
-            first = false;
-            renderToolCall(event.call, ctx);
-          } else if (event.event.type === "lines") {
-            mergeLines(page.id, event.event.lines);
-          } else if (event.event.type === "error") {
-            fail(event.event.message);
-          }
-        },
+          }),
         ctrl.signal,
       );
-      if (status.get() === "thinking") status.set("idle");
+      later(() => {
+        if (status.get() === "thinking") status.set("idle");
+      });
     } catch (e) {
       if ((e as Error).name !== "AbortError") fail((e as Error).message);
     } finally {
