@@ -6,6 +6,8 @@ Write math on a digital page, or photograph paper homework, and talk to it. The 
 
 It's one installable PWA for tablet + stylus, laptop + keyboard, and phone + camera. It runs on free-tier models by default.
 
+**Live demo:** https://math-tutor-mayank-ydvv.vercel.app (the notebook UI, deployed on Vercel). The tutor itself runs on the FastAPI service, which isn't hosted publicly because it uses your own Gemini and Groq keys; to hear it answer, run it locally with the steps below.
+
 ## What it does
 
 - **Answers only when you're asking.** An on-device VAD hears speech, Groq Whisper transcribes it, and a fast intent gate decides whether you're talking to the tutor. "Mom, I'll be down in five minutes" gets no reply; "why is this negative?" does. Say "stop" to silence it, or "hey tutor" to be sure.
@@ -120,7 +122,7 @@ PWA check on a production build: `cd apps/web && pnpm build && pnpm exec next st
 
 ## Deploy
 
-- **Web:** Vercel, root directory `apps/web`. Set `NEXT_PUBLIC_TLDRAW_LICENSE_KEY`: tldraw stops rendering on a real domain without a license key (a hobby license is free).
+- **Web:** Vercel ([live](https://math-tutor-mayank-ydvv.vercel.app)), root directory `apps/web`, framework Next.js. Point `NEXT_PUBLIC_API_URL` at your hosted API. Set `NEXT_PUBLIC_TLDRAW_LICENSE_KEY`: tldraw stops rendering on a real domain without a license key (a hobby license is free).
 - **API:** `docker build -t math-tutor-api services/api`, then run it on Render or Fly.io with the env vars from `.env.example`. Set `WEB_ORIGIN` to your site and `TRUST_PROXY=true`. The image listens on `$PORT` (default 8000).
 
 ## Status
